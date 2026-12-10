@@ -16,6 +16,7 @@ from textual.screen import ModalScreen, Screen
 from textual.widgets import Button, DataTable, Footer, Input, Label, Select, Static, TabbedContent, TabPane
 
 from trawl.detect import detect
+from trawl.findings import INFRASTRUCTURE_LABELS, is_infrastructure
 from trawl.leads import Lead, leads_for
 from trawl.models import Fact, Finding, Subject
 from trawl.scoring import Match, score_finding
@@ -37,13 +38,15 @@ STATES = {
     "unavailable": "– not on this OS",
     "interrupted": "■ stopped",
 }
-FILTERS = ["all", "strong", "confirmed", "rejected"]
+FILTERS = ["all", "strong", "confirmed", "rejected", "infrastructure"]
 FILTER_LABELS = {
     "all": "everything except “not them”",
     "strong": "strong matches only",
     "confirmed": "marked “it's them”",
     "rejected": "marked “not them”",
+    "infrastructure": "infrastructure: subdomains, IPs, lookalike domains, search links",
 }
+INFRASTRUCTURE_ROWS = 2000  # the rest are in report.json
 # Kinds where a typed value can be checked before it's saved.
 CHECKED_KINDS = {
     "email": "That doesn't look like an email address.",
@@ -317,7 +320,8 @@ class SubjectScreen(Screen):
     def reload(self) -> None:
         self.subject = self.backend.load(self.folder)
         subject = self.subject
-        self.matches = {f.id: score_finding(f, subject) for f in subject.findings}
+        # Infrastructure (subdomains, IPs…) isn't about the person: no scores, no verdicts.
+        self.matches = {f.id: score_finding(f, subject) for f in subject.findings if not is_infrastructure(f)}
         self.leads = leads_for(subject)
         self.refresh_bar()
         self.fill_facts()
@@ -347,7 +351,13 @@ class SubjectScreen(Screen):
     def visible_findings(self) -> list[Finding]:
         verdicts = self.subject.verdicts
 
+        if self.filter == "infrastructure":
+            rows = [f for f in self.subject.findings if is_infrastructure(f)]
+            return sorted(rows, key=lambda f: (f.kind, f.value))
+
         def keep(finding: Finding) -> bool:
+            if is_infrastructure(finding):
+                return False
             verdict = verdicts.get(finding.id, "unreviewed")
             if self.filter == "all":
                 return verdict != "rejected"
@@ -365,6 +375,25 @@ class SubjectScreen(Screen):
         keep = table.cursor_row
         table.clear()
         rows = self.visible_findings()
+        infra_total = sum(is_infrastructure(f) for f in self.subject.findings)
+        if self.filter == "infrastructure":
+            for finding in rows[:INFRASTRUCTURE_ROWS]:
+                table.add_row(
+                    Text(INFRASTRUCTURE_LABELS.get(finding.kind, finding.kind), style="dim"),
+                    finding_label(finding), Text(", ".join(finding.sources), style="dim"), "", key=finding.id,
+                )
+            more = f" (first {INFRASTRUCTURE_ROWS}; all in report.json)" if len(rows) > INFRASTRUCTURE_ROWS else ""
+            self.query_one("#filter-line", Static).update(
+                f"Showing {len(rows):,} {FILTER_LABELS['infrastructure']}{more} · f to change"
+            )
+            self.query_one("#findings-empty").display = not rows
+            self.query_one("#findings-empty", Static).update("No infrastructure results. Press f to change the filter.")
+            if rows:
+                table.move_cursor(row=min(keep, min(len(rows), INFRASTRUCTURE_ROWS) - 1))
+                self.show_detail(rows[table.cursor_row])
+            else:
+                self.query_one("#detail", Static).update("")
+            return
         for finding in rows:
             match = self.matches[finding.id]
             verdict = self.subject.verdicts.get(finding.id, "unreviewed")
@@ -375,9 +404,10 @@ class SubjectScreen(Screen):
                 {"confirmed": "it's them", "rejected": "not them"}.get(verdict, ""),
                 key=finding.id,
             )
-        total = len(self.subject.findings)
+        total = len(self.subject.findings) - infra_total
+        extra = f" · plus {infra_total:,} infrastructure results" if infra_total else ""
         self.query_one("#filter-line", Static).update(
-            f"Showing {len(rows)} of {total}: {FILTER_LABELS[self.filter]} · f to change"
+            f"Showing {len(rows)} of {total}: {FILTER_LABELS[self.filter]}{extra} · f to change"
         )
         # The table stays visible (and focusable) when a filter empties it.
         self.query_one("#findings-empty").display = not rows
@@ -410,15 +440,16 @@ class SubjectScreen(Screen):
         )
 
     def show_detail(self, finding: Finding) -> None:
-        match = self.matches[finding.id]
+        match = self.matches.get(finding.id)
         facts = {fact.id: fact for fact in self.subject.facts}
         seeds = ", ".join(fact_label(facts[i]) for i in finding.seed_facts if i in facts) or "a removed fact"
         lines = Text()
         lines.append(finding_label(finding), style="bold")
         lines.append(f"\nFound by {', '.join(finding.sources)} from your {seeds}")
-        lines.append("\nWhy: ")
-        lines.append(level_text(match))
-        lines.append(" — " + "; ".join(match.reasons))
+        if match is not None:
+            lines.append("\nWhy: ")
+            lines.append(level_text(match))
+            lines.append(" — " + "; ".join(match.reasons))
         for key, values in finding.attributes.items():
             if values:
                 shown = ", ".join(values[:4]) + (f" (+{len(values) - 4})" if len(values) > 4 else "")
@@ -500,7 +531,7 @@ class SubjectScreen(Screen):
     def check_action(self, action: str, parameters: tuple) -> bool | None:
         focus = self.focused_id()
         if action == "verdict":
-            return focus == "findings"
+            return focus == "findings" and self.filter != "infrastructure"
         if action == "add_lead":
             return focus == "leads"
         if action in {"rerun", "remove_fact", "install"}:

@@ -67,3 +67,12 @@ def test_add_lead_creates_lead_fact(tmp_path):
     assert load_subject(directory).facts == [fact]
     assert add_lead(directory, Lead("email", "alt@example.com", finding.id, "unverified")) == fact
     assert load_subject(directory).facts == [fact]
+
+
+def test_found_emails_become_leads_but_infrastructure_never_does():
+    subject = _subject()
+    subject.findings = [
+        Finding("email", "press@lee.dev", None, 0.5, ["theHarvester"], None),
+        Finding("subdomain", "mail.lee.dev", None, 0.5, ["subfinder"], None, attributes={"emails": ["x@lee.dev"]}),
+    ]
+    assert [(lead.kind, lead.value) for lead in leads_for(subject)] == [("email", "press@lee.dev")]

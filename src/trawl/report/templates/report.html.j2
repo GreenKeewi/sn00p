@@ -35,6 +35,18 @@ th, td { padding: .5rem; text-align: left; vertical-align: top; border-bottom: 1
 {% endfor %}
 </ul>
 {% endif %}
+{% if infrastructure %}
+<h2>Infrastructure</h2>
+{% for kind, items in infrastructure.items() %}
+<h3>{{ items | length }} {{ infrastructure_labels.get(kind, kind) }}</h3>
+<ul>
+{% for item in items[:infrastructure_shown] %}
+<li>{% if item.url | web_url %}<a href="{{ item.url }}">{{ item.value }}</a>{% else %}{{ item.value }}{% endif %} · {{ item.sources | join(", ") }}</li>
+{% endfor %}
+</ul>
+{% if items | length > infrastructure_shown %}<p>Showing {{ infrastructure_shown }} of {{ items | length }}. The full list is in report.json.</p>{% endif %}
+{% endfor %}
+{% endif %}
 {% if subject.runs %}
 <h2>Run history</h2>
 {% for run in subject.runs %}

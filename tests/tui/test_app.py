@@ -341,3 +341,26 @@ def test_web_guard_launch_link_sets_cookie_once():
     verdict = guard(path="/", origin=None, cookie=None, query_token=TOKEN)
     assert verdict.allowed and verdict.set_cookie
     assert not guard(path="/ws", cookie=None, query_token=TOKEN).allowed  # token only accepted on the page
+
+
+
+@pytest.mark.asyncio
+async def test_infrastructure_kept_out_of_person_findings(jordan):
+    backend, folder = jordan
+    subject = backend.subjects[folder]
+    subject.findings += [
+        Finding(kind="subdomain", value=f"h{i}.lee.dev", url=None, confidence=0.5, sources=["subfinder"],
+                raw_ref=None, id=finding_id("subdomain", f"h{i}.lee.dev"), attributes={}, seed_facts=["f2"])
+        for i in range(3)
+    ]
+    app = TrawlApp(backend=backend, subject_dir=folder)
+    async with app.run_test(size=(120, 40)) as pilot:
+        await pilot.pause()
+        assert len(rows(app, "findings")) == 2
+        assert "plus 3 infrastructure results" in str(app.screen.query_one("#filter-line", Static).render())
+        app.screen.query_one("#findings").focus()
+        for _ in range(4):
+            await pilot.press("f")
+        assert [r[1] for r in rows(app, "findings")] == ["subdomain: h0.lee.dev", "subdomain: h1.lee.dev", "subdomain: h2.lee.dev"]
+        await pilot.press("n")  # verdicts don't apply to infrastructure
+        assert backend.verdicts == []

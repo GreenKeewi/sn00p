@@ -2,7 +2,7 @@ import json
 import re
 import unicodedata
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, replace, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
@@ -41,10 +41,22 @@ def _slug(label: str) -> str:
     return slug
 
 
+def _finding_dict(finding) -> dict:
+    # Same shape as asdict(finding), without asdict's deep-copy cost (subjects can hold 35k+ findings).
+    return {
+        "kind": finding.kind, "value": finding.value, "url": finding.url, "confidence": finding.confidence,
+        "sources": list(finding.sources), "raw_ref": finding.raw_ref, "id": finding.id,
+        "attributes": {key: list(values) for key, values in finding.attributes.items()},
+        "seed_facts": list(finding.seed_facts),
+    }
+
+
 def _save_subject(subject: Subject, path: Path) -> None:
-    data = asdict(subject)
+    data = asdict(replace(subject, findings=[]))
+    data["findings"] = [_finding_dict(finding) for finding in subject.findings]
     data["trawl_version"] = __version__
-    content = json.dumps(data, default=datetime.isoformat, ensure_ascii=False, indent=2)
+    big = len(subject.findings) > 2000
+    content = json.dumps(data, default=datetime.isoformat, ensure_ascii=False, indent=None if big else 2)
     atomic_write(path, (content + "\n").encode("utf-8"))
 
 

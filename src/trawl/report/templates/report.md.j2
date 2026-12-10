@@ -17,6 +17,23 @@ Created {{ subject.created_at.isoformat() }}
 - {{ finding.kind | md }} · {{ finding.value | md }} · {{ finding.verdict }} · {{ finding.level }}{% if finding.reasons %} · {{ finding.reasons | join(", ") | md }}{% endif %} · {{ finding.sources | join(", ") | md }} · Confidence {{ finding.confidence }}{% if finding.url | web_url %} · <{{ finding.url }}>{% endif %}{% if finding.raw_ref %} · Raw output {{ finding.raw_ref | md }}{% endif %}{{ "\n" }}
 {% endfor %}
 {% endif %}
+{% if infrastructure %}
+
+## Infrastructure
+
+{% for kind, items in infrastructure.items() %}
+### {{ items | length }} {{ infrastructure_labels.get(kind, kind) }}
+
+{% for item in items[:infrastructure_shown] %}
+- {{ item.value | md }} · {{ item.sources | join(", ") | md }}
+{% endfor %}
+{% if items | length > infrastructure_shown %}
+
+Showing {{ infrastructure_shown }} of {{ items | length }}. The full list is in report.json.
+{% endif %}
+
+{% endfor %}
+{% endif %}
 {% if subject.runs %}
 
 ## Run history

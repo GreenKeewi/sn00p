@@ -165,3 +165,19 @@ def test_reports_sort_unreviewed_by_match_level_and_include_reasons(tmp_path):
     assert [(finding["level"], finding["reasons"]) for finding in data["findings"]] == [
         ("strong", ["name matches", "email matches"]), ("unverified", ["only shares the username"]),
     ]
+
+
+def test_infrastructure_is_summarised_and_capped_but_complete_in_json(tmp_path):
+    subject = _subject()
+    subject.findings = [
+        Finding("subdomain", f"h{i}.example.com", None, 0.5, ["subfinder"], None, id=f"s{i}")
+        for i in range(render.INFRASTRUCTURE_SHOWN + 5)
+    ]
+    paths = write_subject_report(subject, tmp_path, {"html", "json", "md"})
+    html = paths["html"].read_text(encoding="utf-8")
+    assert f"{render.INFRASTRUCTURE_SHOWN + 5} subdomains" in html
+    assert f"h{render.INFRASTRUCTURE_SHOWN + 4}.example.com" not in html
+    assert "full list is in report.json" in paths["md"].read_text(encoding="utf-8")
+    report = json.loads(paths["json"].read_bytes())
+    assert len(report["infrastructure"]["subdomain"]) == render.INFRASTRUCTURE_SHOWN + 5
+    assert report["findings"] == []  # not scored as findings about the person

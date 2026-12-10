@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from trawl.detect import detect
+from trawl.findings import is_infrastructure
 from trawl.models import Subject, Target
 from trawl.scoring import _LEVEL_ORDER, _domain_from_url, _normalized_value, score_finding
 
@@ -35,11 +36,13 @@ def leads_for(subject: Subject) -> list[Lead]:
     existing = {(fact.kind, _normalized_value(fact.kind, fact.value)) for fact in subject.facts}
     leads: dict[tuple[str, str], Lead] = {}
     for finding in subject.findings:
-        if subject.verdicts.get(finding.id) == "rejected":
+        if subject.verdicts.get(finding.id) == "rejected" or is_infrastructure(finding):
             continue
         level = score_finding(finding, subject).level
         candidates = [(kind, value) for attribute, kind in _ATTRIBUTES.items()
                       for value in finding.attributes.get(attribute, [])]
+        if finding.kind in {"email", "phone"}:  # e.g. an address theHarvester found at their domain
+            candidates.append((finding.kind, finding.value))
         for url in finding.attributes.get("urls", []):
             domain = _domain_from_url(url.strip())
             if domain and domain not in _PLATFORMS:

@@ -45,3 +45,15 @@ def suggest_next(target: Target, findings: list[Finding]) -> list[Target]:
         if len(suggestions) == 10:
             break
     return suggestions
+
+
+# Results about systems rather than the person: listed and counted, not scored or used for leads.
+INFRASTRUCTURE_KINDS = {"subdomain", "ip", "lookalike_domain", "search_link"}
+INFRASTRUCTURE_LABELS = {
+    "subdomain": "subdomains", "ip": "IP addresses", "lookalike_domain": "lookalike domains",
+    "search_link": "search links",
+}
+
+
+def is_infrastructure(finding: Finding) -> bool:
+    return finding.kind in INFRASTRUCTURE_KINDS
