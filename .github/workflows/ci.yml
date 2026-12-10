@@ -34,7 +34,7 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
     env:
-      TRAWL_HOME: ${{ github.workspace }}/smoke/home
+      SN00P_HOME: ${{ github.workspace }}/smoke/home
     defaults:
       run:
         shell: bash
@@ -48,12 +48,12 @@ jobs:
       - run: python -m pip install -e .
       - name: Install pinned tools
         run: |
-          trawl tools install sherlock
-          trawl tools install subfinder
+          sn00p tools install sherlock
+          sn00p tools install subfinder
       - name: Run passive smoke cases
         run: |
-          trawl torvalds --only sherlock --format json --yes --out smoke/cases/sherlock
-          trawl example.com --only subfinder --format json --yes --out smoke/cases/subfinder
+          sn00p torvalds --only sherlock --format json --yes --out smoke/cases/sherlock
+          sn00p example.com --only subfinder --format json --yes --out smoke/cases/subfinder
       - name: Check both reports
         run: |
           python - <<'PY'
@@ -80,23 +80,23 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     env:
-      TRAWL_SOURCE: ${{ github.workspace }}
-      TRAWL_INSTALL_NO_SHELL: '1'
+      SN00P_SOURCE: ${{ github.workspace }}
+      SN00P_INSTALL_NO_SHELL: '1'
       UV_TOOL_DIR: ${{ github.workspace }}/.installer/tools
       UV_TOOL_BIN_DIR: ${{ github.workspace }}/.installer/bin
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Install trawl on Linux
+      - name: Install sn00p on Linux
         if: runner.os == 'Linux'
         run: |
           sh install/install.sh
-          "$UV_TOOL_BIN_DIR/trawl" --version
-      - name: Install trawl on Windows
+          "$UV_TOOL_BIN_DIR/sn00p" --version
+      - name: Install sn00p on Windows
         if: runner.os == 'Windows'
         shell: powershell
         run: |
           ./install/install.ps1
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          & (Join-Path $env:UV_TOOL_BIN_DIR 'trawl.exe') --version
+          & (Join-Path $env:UV_TOOL_BIN_DIR 'sn00p.exe') --version

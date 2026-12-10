@@ -4,10 +4,10 @@ from types import SimpleNamespace
 
 from typer.testing import CliRunner
 
-from trawl.cli import app
-from trawl.models import Fact, Finding, RunRecord, Subject, ToolStatus
-from trawl.report import render
-from trawl.report.render import credits_for, write_subject_report
+from sn00p.cli import app
+from sn00p.models import Fact, Finding, RunRecord, Subject, ToolStatus
+from sn00p.report import render
+from sn00p.report.render import credits_for, write_subject_report
 
 
 def _subject(label="torvalds"):

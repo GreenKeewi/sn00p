@@ -1,5 +1,5 @@
-from trawl.catalogue.overlay import load_overlay
-from trawl.detect import ALL_TYPES
+from sn00p.catalogue.overlay import load_overlay
+from sn00p.detect import ALL_TYPES
 
 
 def test_overlay_yaml_valid():

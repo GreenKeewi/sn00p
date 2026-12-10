@@ -2,15 +2,15 @@ from pathlib import Path
 
 import pytest
 
-from trawl.models import Target, finding_id
-from trawl.proxy import ProxySettings, apply_proxy
-from trawl.tools.manifest import load_manifests
+from sn00p.models import Target, finding_id
+from sn00p.proxy import ProxySettings, apply_proxy
+from sn00p.tools.manifest import load_manifests
 
 FIXTURE = Path(__file__).parents[2] / "fixtures" / "subfinder" / "stdout.jsonl"
 
 
 def _parse(tmp_path, output, domain="example.com"):
-    from trawl.tools.parsers import ParseContext, parse
+    from sn00p.tools.parsers import ParseContext, parse
 
     stdout = tmp_path / "stdout.txt"
     if output is not None:
@@ -60,13 +60,13 @@ def test_subfinder_malformed_lines_are_skipped(tmp_path):
         b'{"host":"b.exam\n'
         b'["not", "an", "object"]\n'
         b'{"host": 5}\n'
-        b'\n\xe2\x80\xa6[truncated by trawl]\n'
+        b'\n\xe2\x80\xa6[truncated by sn00p]\n'
     )
     assert [f.value for f in _parse(tmp_path, output).findings] == ["a.example.com"]
 
 
 def test_subfinder_manifest_valid():
-    from trawl.tools.parsers import REGISTRY
+    from sn00p.tools.parsers import REGISTRY
 
     manifest = load_manifests()["subfinder"]
     assert manifest.parser in REGISTRY

@@ -3,15 +3,15 @@ from pathlib import Path
 
 import pytest
 
-from trawl.models import Target, finding_id
-from trawl.tools.manifest import load_manifests
+from sn00p.models import Target, finding_id
+from sn00p.tools.manifest import load_manifests
 
 FIXTURES = Path(__file__).parents[2] / "fixtures" / "holehe"
 CSV_NAME = "holehe_1796871665_test@example.com_results.csv"
 
 
 def _parse(tmp_path, csv_fixture=None, stdout=b"", exit_code=1):
-    from trawl.tools.parsers import ParseContext, parse
+    from sn00p.tools.parsers import ParseContext, parse
 
     if csv_fixture is not None:
         shutil.copyfile(FIXTURES / csv_fixture, tmp_path / CSV_NAME)
@@ -56,7 +56,7 @@ def test_holehe_unmasked_recovery_values_are_emails_and_phones(tmp_path):
         'adobe,adobe.com,password recovery,False,False,True,"backup@example.org, b***@example.net",+15555550100,\r\n',
         encoding="utf-8",
     )
-    from trawl.tools.parsers import ParseContext, parse
+    from sn00p.tools.parsers import ParseContext, parse
 
     target = Target("email", "test@example.com", "test@example.com")
     ctx = ParseContext(target, tmp_path / "stdout.txt", tmp_path / "stderr.txt", tmp_path, 1)
@@ -90,7 +90,7 @@ def test_holehe_empty_or_malformed_output_no_crash(tmp_path, stdout):
 
 
 def test_holehe_stdout_missing_no_crash(tmp_path):
-    from trawl.tools.parsers import ParseContext, parse
+    from sn00p.tools.parsers import ParseContext, parse
 
     target = Target("email", "test@example.com", "test@example.com")
     ctx = ParseContext(target, tmp_path / "missing.txt", tmp_path / "stderr.txt", tmp_path, 1)
@@ -107,7 +107,7 @@ def test_holehe_stdout_missing_no_crash(tmp_path):
 def test_holehe_malformed_csv_no_crash(tmp_path, content):
     (tmp_path / CSV_NAME).write_text(content, encoding="utf-8")
     (tmp_path / "stdout.txt").write_bytes(b"")
-    from trawl.tools.parsers import ParseContext, parse
+    from sn00p.tools.parsers import ParseContext, parse
 
     target = Target("email", "test@example.com", "test@example.com")
     ctx = ParseContext(target, tmp_path / "stdout.txt", tmp_path / "stderr.txt", tmp_path, 1)
@@ -115,7 +115,7 @@ def test_holehe_malformed_csv_no_crash(tmp_path, content):
 
 
 def test_holehe_manifest_valid():
-    from trawl.tools.parsers import REGISTRY
+    from sn00p.tools.parsers import REGISTRY
 
     manifest = load_manifests()["holehe"]
     assert manifest.parser in REGISTRY

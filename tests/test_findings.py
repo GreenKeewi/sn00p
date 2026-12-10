@@ -1,5 +1,5 @@
-from trawl.findings import finding_id, merge_findings, suggest_next
-from trawl.models import Finding, Target
+from sn00p.findings import finding_id, merge_findings, suggest_next
+from sn00p.models import Finding, Target
 
 
 def _finding(value, source, *, kind="email", url=None, confidence=0.5):

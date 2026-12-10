@@ -6,14 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from trawl import engine
-from trawl.leads import leads_for
-from trawl.models import Finding
-from trawl.proxy import ProxySettings
-from trawl.report import render
-from trawl.store import create_subject, load_subject
-from trawl.tools import runner
-from trawl.tools.manifest import load_manifests
+from sn00p import engine
+from sn00p.leads import leads_for
+from sn00p.models import Finding
+from sn00p.proxy import ProxySettings
+from sn00p.report import render
+from sn00p.store import create_subject, load_subject
+from sn00p.tools import runner
+from sn00p.tools.manifest import load_manifests
 
 FIXTURES = Path(__file__).parent / "fixtures"
 OPTIONS = engine.EngineOptions(None, None, set(), ProxySettings(None), 2)
@@ -21,7 +21,7 @@ OPTIONS = engine.EngineOptions(None, None, set(), ProxySettings(None), 2)
 
 @pytest.fixture
 def subject_dir(tmp_path, monkeypatch):
-    monkeypatch.setenv("TRAWL_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("SN00P_HOME", str(tmp_path / "home"))
     return create_subject("Jordan Lee", tmp_path)[1]
 
 

@@ -1,10 +1,10 @@
-trawl
-Copyright 2026 trawl contributors
+sn00p
+Copyright 2026 sn00p contributors
 
 This product links to, downloads and runs third-party open-source tools as
 separate programs. Their code is not included in this distribution; each keeps
 its own license (see README.md, "Credits").
 
-The bundled site catalogue (src/trawl/catalogue/data/arf.snapshot.json) is from
+The bundled site catalogue (src/sn00p/catalogue/data/arf.snapshot.json) is from
 OSINT Framework by lockfale, MIT License:
 https://github.com/lockfale/OSINT-Framework

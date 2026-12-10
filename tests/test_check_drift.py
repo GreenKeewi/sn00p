@@ -6,8 +6,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from trawl.catalogue.framework import FRAMEWORK_URL
-from trawl.tools.manifest import BinaryInstall, PythonInstall, ToolManifest
+from sn00p.catalogue.framework import FRAMEWORK_URL
+from sn00p.tools.manifest import BinaryInstall, PythonInstall, ToolManifest
 
 with pytest.MonkeyPatch.context() as imports:
     imports.syspath_prepend(Path(__file__).resolve().parents[1])

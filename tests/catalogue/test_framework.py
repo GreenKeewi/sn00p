@@ -5,15 +5,15 @@ from pathlib import Path
 import httpx
 import pytest
 
-from trawl.catalogue.framework import FRAMEWORK_URL, load_framework
-from trawl.paths import cache_dir
+from sn00p.catalogue.framework import FRAMEWORK_URL, load_framework
+from sn00p.paths import cache_dir
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "arf.small.json"
 
 
 @pytest.fixture(autouse=True)
 def isolated_home(monkeypatch, tmp_path):
-    monkeypatch.setenv("TRAWL_HOME", str(tmp_path))
+    monkeypatch.setenv("SN00P_HOME", str(tmp_path))
 
 
 def test_parses_leaves_with_paths(respx_mock):

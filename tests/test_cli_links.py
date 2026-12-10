@@ -5,17 +5,17 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from trawl import cli
-from trawl.catalogue.framework import FRAMEWORK_URL
-from trawl.catalogue.overlay import OverlayEntry
-from trawl.paths import cache_dir
+from sn00p import cli
+from sn00p.catalogue.framework import FRAMEWORK_URL
+from sn00p.catalogue.overlay import OverlayEntry
+from sn00p.paths import cache_dir
 
 FIXTURE = Path(__file__).parent / "fixtures" / "arf.small.json"
 
 
 @pytest.fixture
 def fixture_launcher(monkeypatch, tmp_path, respx_mock):
-    monkeypatch.setenv("TRAWL_HOME", str(tmp_path))
+    monkeypatch.setenv("SN00P_HOME", str(tmp_path))
     respx_mock.get(FRAMEWORK_URL).respond(content=FIXTURE.read_bytes())
     monkeypatch.setattr(cli, "load_overlay", lambda: [
         OverlayEntry(
@@ -59,7 +59,7 @@ def test_links_table_preserves_paste_guidance(fixture_launcher):
 
 
 def test_links_table_caps_rows_per_category(monkeypatch, tmp_path):
-    monkeypatch.setenv("TRAWL_HOME", str(tmp_path))
+    monkeypatch.setenv("SN00P_HOME", str(tmp_path))
     data = json.loads(FIXTURE.read_bytes())
     rows = data["children"][0]["children"][0]["children"]
     rows[:] = [dict(rows[0], name=f"Site {i:02d}") for i in range(17)]

@@ -3,15 +3,15 @@ from pathlib import Path
 
 import pytest
 
-from trawl.models import Target, finding_id
-from trawl.tools.manifest import load_manifests
-from trawl.tools.parsers.theharvester import OUTPUT_FILE
+from sn00p.models import Target, finding_id
+from sn00p.tools.manifest import load_manifests
+from sn00p.tools.parsers.theharvester import OUTPUT_FILE
 
 FIXTURE = Path(__file__).parents[2] / "fixtures" / "theharvester" / "theharvester.json"
 
 
 def _parse(tmp_path, output, domain="example.com"):
-    from trawl.tools.parsers import ParseContext, parse
+    from sn00p.tools.parsers import ParseContext, parse
 
     if output is not None:
         (tmp_path / OUTPUT_FILE).write_bytes(output)
@@ -74,7 +74,7 @@ def test_theharvester_malformed_output_is_a_parser_error(tmp_path, output):
 
 
 def test_theharvester_manifest_valid():
-    from trawl.tools.parsers import REGISTRY
+    from sn00p.tools.parsers import REGISTRY
 
     manifest = load_manifests()["theHarvester"]
     assert manifest.parser in REGISTRY

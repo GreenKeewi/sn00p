@@ -8,20 +8,20 @@ import pytest
 from rich.console import Console
 from typer.testing import CliRunner
 
-from trawl import cli, engine
-from trawl.models import Finding, LauncherLink
-from trawl.report import render
-from trawl.store import load_subject
-from trawl.tools import runner
-from trawl.tools.installer import InstallResult
-from trawl.tools.manifest import load_manifests
+from sn00p import cli, engine
+from sn00p.models import Finding, LauncherLink
+from sn00p.report import render
+from sn00p.store import load_subject
+from sn00p.tools import runner
+from sn00p.tools.installer import InstallResult
+from sn00p.tools.manifest import load_manifests
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
 @pytest.fixture
 def invoke(tmp_path, monkeypatch):
-    monkeypatch.setenv("TRAWL_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("SN00P_HOME", str(tmp_path / "home"))
     monkeypatch.chdir(tmp_path)
     return lambda *args: CliRunner().invoke(cli.app, list(args), terminal_width=120)
 
@@ -78,7 +78,7 @@ def test_cli_routes_subcommands_vs_target(invoke, tmp_path, monkeypatch):
     assert "OSINT Framework" in invoke("credits").output
     assert "concurrency" in invoke("config", "get").output
     launched = []
-    monkeypatch.setattr("trawl.tui.run_tui", lambda subject_dir=None, web=False: launched.append((subject_dir, web)))
+    monkeypatch.setattr("sn00p.tui.run_tui", lambda subject_dir=None, web=False: launched.append((subject_dir, web)))
     assert invoke("tui", "--web", "--subject", str(tmp_path)).exit_code == 0
     assert invoke().exit_code == 0
     assert launched == [(tmp_path, True), (None, False)]
@@ -159,4 +159,4 @@ def test_interrupt_writes_partial_report(invoke, fake_manifest, monkeypatch, tmp
     assert subject.findings[0].seed_facts == [subject.facts[0].id]
     assert json.loads((directory / "report.json").read_bytes())["runs"][0]["interrupted"]
     assert "unverified" in result.output and "only shares the username" in result.output
-    assert f'trawl --subject "{directory}" j@lee.dev' in result.output
+    assert f'sn00p --subject "{directory}" j@lee.dev' in result.output

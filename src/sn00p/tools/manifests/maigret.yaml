@@ -1,0 +1,52 @@
+# Maigret 0.6.7 (GitHub release v0.6.7, 2026-11-21; PyPI maigret 0.6.7, Python >=3.10,<4.0).
+# MIT, by Soxoj. Verified 2026-12-10 via PyPI JSON and `gh api`.
+#   https://pypi.org/pypi/maigret/json
+#   https://github.com/soxoj/maigret/releases/tag/v0.6.7
+# Output: `-J ndjson -fo .` writes `report_<username>_ndjson.json` (one line per claimed
+# site) into the working directory, which the runner sets to this tool's own raw dir, so
+# Maigret's `./reports` and `./settings.json` lookups stay inside it. The report is only
+# written when the scan ends. `--` stops a username being read as a flag.
+# Passive: it requests profile pages and public APIs on third-party sites only.
+# `--no-recursion` keeps it to the username the user entered (recursion would search
+# usernames found on other people's profiles). Extraction stays on: it parses the pages
+# already fetched, adding no requests. `--with-domains`, `--enrich`, `--cloudflare-bypass`
+# and `--ai` stay off. `--no-autoupdate` skips the daily site-database fetch from GitHub
+# and its writes to ~/.maigret; the database bundled with the pinned version is used,
+# unless ~/.maigret already holds a newer cached copy from the user's own Maigret use.
+# `--top-sites 500` is upstream's default, stated so a settings file can't widen it.
+# `--timeout 30` (upstream's default) also caps each site check's wall-clock time; checks
+# past it count as "Request failed". Measured on 2026-12-10 for `torvalds`, run beside
+# Sherlock through sn00p's runner: `--timeout 15` cut off 87% of checks (4 accounts);
+# `--timeout 30` cut off 29% (60 accounts) and took about 3 minutes.
+# Proxy: none (fail closed). `--proxy` covers the site checks (aiohttp_socks and
+# curl_cffi) and the database update, but in the installed 0.6.7 source the token
+# "activation" requests for Twitter, Vimeo and Weibo (all in the top 500) open their
+# own aiohttp ClientSession(trust_env=True) without the proxy (maigret/activation.py),
+# so with the flag alone they would go direct. Env proxies don't fill the gap: aiohttp
+# 3.14 takes only http:// proxies from the environment (no https://, no SOCKS).
+# Revisit when upstream passes the proxy to activation.
+name: maigret
+author: Soxoj
+license: MIT
+repo: https://github.com/soxoj/maigret
+description: Find accounts that use a username and read public profile details from them.
+version: "0.6.7"
+maintained: true
+install:
+  kind: python
+  package: maigret
+  python: "3.12"
+  entrypoint: maigret
+command: ["{exe}", "--no-color", "--no-progressbar", "--no-recursion", "--no-autoupdate",
+          "--timeout", "30", "--top-sites", "500", "-J", "ndjson", "-fo", ".", "--", "{value}"]
+modes:
+  - name: default
+    opsec: passive
+    args: []
+    target_kinds: [username]
+output: file_json
+output_file: null
+parser: maigret
+timeout_s: 900
+platforms: [windows, macos, linux]
+proxy: none

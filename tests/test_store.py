@@ -6,8 +6,8 @@ from uuid import uuid4
 
 import pytest
 
-from trawl.models import Fact, Finding, RunRecord, ToolStatus
-from trawl.store import (
+from sn00p.models import Fact, Finding, RunRecord, ToolStatus
+from sn00p.store import (
     SUBJECT_FILE,
     SubjectSchemaError,
     create_subject,
@@ -88,10 +88,10 @@ def test_unknown_schema_version_raises_clear_error(tmp_path, version):
     _, directory = create_subject("Jordan Lee", tmp_path)
     path = directory / SUBJECT_FILE
     data = json.loads(path.read_bytes())
-    payload = json.dumps({**data, "schema_version": version, "trawl_version": "9.8.7"})
+    payload = json.dumps({**data, "schema_version": version, "sn00p_version": "9.8.7"})
     path.write_text(payload, encoding="utf-8")
 
-    with pytest.raises(SubjectSchemaError, match=rf"made by trawl 9\.8\.7, schema {version}\b"):
+    with pytest.raises(SubjectSchemaError, match=rf"made by sn00p 9\.8\.7, schema {version}\b"):
         update_subject(directory, lambda subject: pytest.fail("incompatible subject was mutated"))
     assert path.read_text(encoding="utf-8") == payload
 

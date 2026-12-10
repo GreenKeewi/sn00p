@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from trawl.tools.manifest import load_manifests
+from sn00p.tools.manifest import load_manifests
 
 README = (Path(__file__).parents[1] / "README.md").read_text(encoding="utf-8")
 

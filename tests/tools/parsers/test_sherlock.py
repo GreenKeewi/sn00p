@@ -2,15 +2,15 @@ from pathlib import Path
 
 import pytest
 
-from trawl.models import Target, finding_id
-from trawl.tools.manifest import load_manifests
+from sn00p.models import Target, finding_id
+from sn00p.tools.manifest import load_manifests
 
 FIXTURE = Path(__file__).parents[2] / "fixtures" / "sherlock" / "torvalds.csv"
 HEADER = b"username,name,url_main,url_user,exists,http_status,response_time_s\r\n"
 
 
 def _parse(tmp_path, csv_bytes, name="torvalds.csv"):
-    from trawl.tools.parsers import ParseContext, parse
+    from sn00p.tools.parsers import ParseContext, parse
 
     if csv_bytes is not None:
         (tmp_path / name).write_bytes(csv_bytes)
@@ -72,7 +72,7 @@ def test_sherlock_malformed_output_surfaces_parser_error(tmp_path):
 
 def test_sherlock_manifest_valid():
     manifest = load_manifests()["sherlock"]
-    from trawl.tools.parsers import REGISTRY
+    from sn00p.tools.parsers import REGISTRY
 
     assert manifest.parser in REGISTRY
     assert manifest.author and manifest.license == "MIT"

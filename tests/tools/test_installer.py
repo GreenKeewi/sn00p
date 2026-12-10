@@ -12,10 +12,10 @@ from types import SimpleNamespace
 import pytest
 from typer.testing import CliRunner
 
-from trawl.cli import app
-from trawl.proxy import ProxySettings
-from trawl.tools import installer
-from trawl.tools.manifest import BinaryAsset, BinaryInstall, PythonInstall, load_manifests
+from sn00p.cli import app
+from sn00p.proxy import ProxySettings
+from sn00p.tools import installer
+from sn00p.tools.manifest import BinaryAsset, BinaryInstall, PythonInstall, load_manifests
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "manifests"
 ASSET_URL = "https://example.com/tool"
@@ -23,7 +23,7 @@ ASSET_URL = "https://example.com/tool"
 
 @pytest.fixture(autouse=True)
 def isolated_home(monkeypatch, tmp_path):
-    monkeypatch.setenv("TRAWL_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("SN00P_HOME", str(tmp_path / "home"))
 
 
 @pytest.fixture
@@ -277,7 +277,7 @@ def test_tools_list_fixture_shows_credit_and_maintenance(tmp_path):
 
 
 def test_update_reinstalls_only_previously_installed_versions(manifest, uv_calls, monkeypatch, tmp_path):
-    from trawl.tools import commands
+    from sn00p.tools import commands
 
     assert _install(manifest).ok
     updated = replace(manifest, version="2.0")

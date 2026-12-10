@@ -8,11 +8,11 @@ from pathlib import Path
 import pytest
 from textual.widgets import DataTable, Input, Static
 
-from trawl.findings import finding_id
-from trawl.models import Credit, Fact, Finding, LauncherLink, Subject
-from trawl.tui import WEB_HOST, web_command
-from trawl.tui.app import ConfirmScreen, SubjectListScreen, SubjectScreen, TrawlApp, check_fact
-from trawl.tui.backend import ToolEvent
+from sn00p.findings import finding_id
+from sn00p.models import Credit, Fact, Finding, LauncherLink, Subject
+from sn00p.tui import WEB_HOST, web_command
+from sn00p.tui.app import ConfirmScreen, SubjectListScreen, SubjectScreen, Sn00pApp, check_fact
+from sn00p.tui.backend import ToolEvent
 
 NOW = datetime(2026, 12, 9, tzinfo=timezone.utc)
 
@@ -118,12 +118,12 @@ def jordan(tmp_path: Path) -> tuple[FakeBackend, Path]:
     return backend, folder
 
 
-async def open_subject(backend: FakeBackend, folder: Path) -> tuple[TrawlApp, object]:
-    app = TrawlApp(backend=backend, subject_dir=folder)
+async def open_subject(backend: FakeBackend, folder: Path) -> tuple[Sn00pApp, object]:
+    app = Sn00pApp(backend=backend, subject_dir=folder)
     return app, app.run_test(size=(120, 40))
 
 
-def rows(app: TrawlApp, table_id: str) -> list[list[str]]:
+def rows(app: Sn00pApp, table_id: str) -> list[list[str]]:
     table = app.screen.query_one(f"#{table_id}", DataTable)
     return [[str(cell) for cell in table.get_row_at(i)] for i in range(table.row_count)]
 
@@ -131,7 +131,7 @@ def rows(app: TrawlApp, table_id: str) -> list[list[str]]:
 @pytest.mark.asyncio
 async def test_findings_sorted_by_match_and_rejected_hidden(jordan):
     backend, folder = jordan
-    app = TrawlApp(backend=backend, subject_dir=folder)
+    app = Sn00pApp(backend=backend, subject_dir=folder)
     async with app.run_test(size=(120, 40)) as pilot:
         await pilot.pause()
         table = rows(app, "findings")
@@ -143,7 +143,7 @@ async def test_findings_sorted_by_match_and_rejected_hidden(jordan):
 @pytest.mark.asyncio
 async def test_filter_cycles_to_rejected(jordan):
     backend, folder = jordan
-    app = TrawlApp(backend=backend, subject_dir=folder)
+    app = Sn00pApp(backend=backend, subject_dir=folder)
     async with app.run_test(size=(120, 40)) as pilot:
         await pilot.pause()
         app.screen.query_one("#findings").focus()
@@ -155,7 +155,7 @@ async def test_filter_cycles_to_rejected(jordan):
 @pytest.mark.asyncio
 async def test_verdict_keys_persist_through_backend(jordan):
     backend, folder = jordan
-    app = TrawlApp(backend=backend, subject_dir=folder)
+    app = Sn00pApp(backend=backend, subject_dir=folder)
     async with app.run_test(size=(120, 40)) as pilot:
         await pilot.pause()
         app.screen.query_one("#findings").focus()
@@ -172,7 +172,7 @@ async def test_verdict_keys_persist_through_backend(jordan):
 @pytest.mark.asyncio
 async def test_verdict_keys_do_nothing_outside_findings(jordan):
     backend, folder = jordan
-    app = TrawlApp(backend=backend, subject_dir=folder)
+    app = Sn00pApp(backend=backend, subject_dir=folder)
     async with app.run_test(size=(120, 40)) as pilot:
         await pilot.pause()
         app.screen.query_one("#facts").focus()
@@ -183,7 +183,7 @@ async def test_verdict_keys_do_nothing_outside_findings(jordan):
 @pytest.mark.asyncio
 async def test_lead_needs_enter_then_runs(jordan):
     backend, folder = jordan
-    app = TrawlApp(backend=backend, subject_dir=folder)
+    app = Sn00pApp(backend=backend, subject_dir=folder)
     async with app.run_test(size=(120, 40)) as pilot:
         await pilot.pause()
         assert backend.ran == []  # leads never run on their own
@@ -202,7 +202,7 @@ async def test_lead_needs_enter_then_runs(jordan):
 async def test_add_fact_runs_tools_and_shows_status(tmp_path):
     backend = FakeBackend(tmp_path)
     folder = backend.create_subject("Acme")
-    app = TrawlApp(backend=backend, subject_dir=folder)
+    app = Sn00pApp(backend=backend, subject_dir=folder)
     async with app.run_test(size=(120, 40)) as pilot:
         await pilot.pause()
         await pilot.press("a")
@@ -222,7 +222,7 @@ async def test_add_fact_runs_tools_and_shows_status(tmp_path):
 async def test_missing_tools_prompt_install(tmp_path):
     backend = FakeBackend(tmp_path, missing=["maigret", "sherlock"])
     folder = backend.create_subject("Acme")
-    app = TrawlApp(backend=backend, subject_dir=folder)
+    app = Sn00pApp(backend=backend, subject_dir=folder)
     async with app.run_test(size=(120, 40)) as pilot:
         await pilot.pause()
         await pilot.press("a")
@@ -251,7 +251,7 @@ def test_check_fact_rejects_bad_email_and_local_phone():
 @pytest.mark.asyncio
 async def test_active_toggle_requires_confirm(jordan):
     backend, folder = jordan
-    app = TrawlApp(backend=backend, subject_dir=folder)
+    app = Sn00pApp(backend=backend, subject_dir=folder)
     async with app.run_test(size=(120, 40)) as pilot:
         await pilot.pause()
         await pilot.press("t")
@@ -270,9 +270,9 @@ async def test_active_toggle_requires_confirm(jordan):
 @pytest.mark.asyncio
 async def test_open_finding_uses_browser(jordan, monkeypatch):
     opened = []
-    monkeypatch.setattr("trawl.tui.app.webbrowser.open", lambda url, new=0: opened.append(url))
+    monkeypatch.setattr("sn00p.tui.app.webbrowser.open", lambda url, new=0: opened.append(url))
     backend, folder = jordan
-    app = TrawlApp(backend=backend, subject_dir=folder)
+    app = Sn00pApp(backend=backend, subject_dir=folder)
     async with app.run_test(size=(120, 40)) as pilot:
         await pilot.pause()
         app.screen.query_one("#findings").focus()
@@ -283,7 +283,7 @@ async def test_open_finding_uses_browser(jordan, monkeypatch):
 @pytest.mark.asyncio
 async def test_new_subject_flow_asks_for_first_fact(tmp_path):
     backend = FakeBackend(tmp_path)
-    app = TrawlApp(backend=backend)
+    app = Sn00pApp(backend=backend)
     async with app.run_test(size=(120, 40)) as pilot:
         await pilot.pause()
         assert isinstance(app.screen, SubjectListScreen)
@@ -300,12 +300,12 @@ async def test_new_subject_flow_asks_for_first_fact(tmp_path):
 def test_web_binds_localhost_and_relaunches_tui(tmp_path):
     assert WEB_HOST == "127.0.0.1"
     command = web_command(tmp_path)
-    assert "-m trawl tui --subject" in command.replace('"', "")
+    assert "-m sn00p tui --subject" in command.replace('"', "")
 
 
 # ---------------------------------------------------------------- browser mode guard
 
-from trawl.tui.web import check_request  # noqa: E402
+from sn00p.tui.web import check_request  # noqa: E402
 
 TOKEN, PORT = "s3cret-token", 8566
 OK_HOST, OK_ORIGIN = f"127.0.0.1:{PORT}", f"http://127.0.0.1:{PORT}"
@@ -353,7 +353,7 @@ async def test_infrastructure_kept_out_of_person_findings(jordan):
                 raw_ref=None, id=finding_id("subdomain", f"h{i}.lee.dev"), attributes={}, seed_facts=["f2"])
         for i in range(3)
     ]
-    app = TrawlApp(backend=backend, subject_dir=folder)
+    app = Sn00pApp(backend=backend, subject_dir=folder)
     async with app.run_test(size=(120, 40)) as pilot:
         await pilot.pause()
         assert len(rows(app, "findings")) == 2
