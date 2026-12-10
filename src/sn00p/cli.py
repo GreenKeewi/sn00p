@@ -40,6 +40,7 @@ from sn00p.tools.commands import app as tools_app
 from sn00p.tools.installer import install
 from sn00p.tools.manifest import ToolManifest
 from sn00p.tools.runner import RunEvent
+from sn00p.update_cli import update
 
 _TARGET_COMMAND = "_target"
 
@@ -73,6 +74,7 @@ config_app = typer.Typer(help="Manage local settings and API credentials.")
 app.add_typer(config_app, name="config")
 app.add_typer(tools_app, name="tools")
 app.add_typer(subject_app, name="subject")
+app.command("update")(update)
 
 
 def _show_version(value: bool) -> None:
