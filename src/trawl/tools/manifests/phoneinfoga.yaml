@@ -1,0 +1,70 @@
+# PhoneInfoga v2.11.0 by sundowndev (Raphaël), GPL-3.0: https://github.com/sundowndev/phoneinfoga
+# Release 2024-02-21. Per the README, the project is "stable but unmaintained".
+# Assets and SHA-256: https://github.com/sundowndev/phoneinfoga/releases/tag/v2.11.0
+# (phoneinfoga_checksums.txt). Each tar.gz holds only the executable at its root. Windows arm
+# uses the arm64 build, never the armv6/armv7 ones.
+#
+# The CLI has no JSON output, so the parser reads the console text from `scan` (cmd/scan.go,
+# lib/output/console.go). `serve` is never used: it binds every interface.
+# `scan` loads ./.env with godotenv. The runner's cwd is a fresh raw dir, so no stray .env is read.
+#
+# Opsec: passive. "local" parses offline. "googlesearch" only builds Google dork URLs and sends
+# no request. "ovh" sends only the country code to api.ovh.com, for +33/+32/+44/+34/+41.
+# "numverify" (NUMVERIFY_API_KEY) and "googlecse" (GOOGLECSE_CX, GOOGLE_API_KEY) run only when
+# those env vars are set. They send the number to apilayer and Google.
+#
+# Proxy: there is no flag. suppliers/ovh.go uses http.Get, suppliers/numverify.go uses
+# &http.Client{}, and googlecse passes a nil client to google-api-go. All three go through
+# http.DefaultTransport, which uses ProxyFromEnvironment (HTTP_PROXY, HTTPS_PROXY, NO_PROXY).
+# The runner sets those variables and drops NO_PROXY.
+name: phoneinfoga
+author: sundowndev
+license: GPL-3.0
+repo: https://github.com/sundowndev/phoneinfoga
+description: Look up a phone number's country, carrier and line type, and build search links for it.
+version: "2.11.0"
+maintained: false
+install:
+  kind: binary
+  assets:
+    windows-x86_64:
+      url: https://github.com/sundowndev/phoneinfoga/releases/download/v2.11.0/phoneinfoga_Windows_x86_64.tar.gz
+      sha256: 86cb62fb67221201feb414a21b2b2c3e18017884c581a826e8c4bf92ba3b8531
+      archive: tar.gz
+      exe_path: phoneinfoga.exe
+    windows-arm64:
+      url: https://github.com/sundowndev/phoneinfoga/releases/download/v2.11.0/phoneinfoga_Windows_arm64.tar.gz
+      sha256: 896b40c30db4511e0bc7c10aed98332c5dfa57ecd1660b844c48275c30962b02
+      archive: tar.gz
+      exe_path: phoneinfoga.exe
+    macos-x86_64:
+      url: https://github.com/sundowndev/phoneinfoga/releases/download/v2.11.0/phoneinfoga_Darwin_x86_64.tar.gz
+      sha256: 3990bacad224b1867d4e76cb06b83d01c9a0e87b529cc8e4e32bcb3e39793d28
+      archive: tar.gz
+      exe_path: phoneinfoga
+    macos-arm64:
+      url: https://github.com/sundowndev/phoneinfoga/releases/download/v2.11.0/phoneinfoga_Darwin_arm64.tar.gz
+      sha256: 5d259853e698fc1b8e1fd620b5416b9815df5b709a0edae53ca89b59ab6578a2
+      archive: tar.gz
+      exe_path: phoneinfoga
+    linux-x86_64:
+      url: https://github.com/sundowndev/phoneinfoga/releases/download/v2.11.0/phoneinfoga_Linux_x86_64.tar.gz
+      sha256: 6173dfc4ec009a6fe688068bac5a250646f5a8f56409098f5edcc7e404b12a52
+      archive: tar.gz
+      exe_path: phoneinfoga
+    linux-arm64:
+      url: https://github.com/sundowndev/phoneinfoga/releases/download/v2.11.0/phoneinfoga_Linux_arm64.tar.gz
+      sha256: bc8ed51e3e20fe4b82999aac16a7925f783562346563ba4b26e33c90434cd58b
+      archive: tar.gz
+      exe_path: phoneinfoga
+command: ["{exe}", "scan", "-n", "{value}"]
+modes:
+  - name: default
+    opsec: passive
+    args: []
+    target_kinds: [phone]
+output: stdout_text
+parser: phoneinfoga
+timeout_s: 60
+platforms: [windows, macos, linux]
+proxy: env
