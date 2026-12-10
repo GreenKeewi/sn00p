@@ -1,0 +1,188 @@
+"""Everything the TUI needs from the rest of trawl, behind one small surface.
+
+The screens only talk to a `Backend`, so tests can swap in a fake one and the
+UI never reaches into the store, runner or catalogue directly.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol
+
+from trawl.models import Credit, Fact, LauncherLink, Subject, Verdict
+
+# Kinds a person can enter, in the order the "add fact" picker shows them.
+FACT_KINDS = [
+    "username", "email", "name", "phone", "domain", "url", "location",
+    "ip", "company", "crypto", "file", "vehicle",
+]
+
+
+@dataclass(frozen=True)
+class ToolEvent:
+    """One line of the Tools panel changing."""
+    tool: str
+    fact_id: str
+    state: str  # "running", "ok", "partial", "failed", "timeout", "skipped", "unavailable", "interrupted"
+    message: str
+
+
+class Backend(Protocol):
+    def cases_dir(self) -> Path: ...
+    def list_subjects(self) -> list[tuple[Path, str, int, int]]: ...
+    def create_subject(self, label: str) -> Path: ...
+    def load(self, subject_dir: Path) -> Subject: ...
+    def add_fact(self, subject_dir: Path, kind: str, value: str) -> Fact: ...
+    def remove_fact(self, subject_dir: Path, fact_id: str) -> None: ...
+    def add_lead(self, subject_dir: Path, kind: str, value: str, from_finding: str) -> Fact: ...
+    def set_verdict(self, subject_dir: Path, finding_id: str, verdict: Verdict) -> None: ...
+    def set_active(self, subject_dir: Path, active: bool) -> None: ...
+    def proxy_label(self) -> str: ...
+    def missing_tools(self, kind: str, active: bool) -> list[str]: ...
+    def install_tools(self, names: list[str], progress: Callable[[str], None]) -> list[str]: ...
+    async def run_fact(self, subject_dir: Path, fact_id: str, on_event: Callable[[ToolEvent], None]) -> None: ...
+    def links(self, subject: Subject, per_fact: int) -> list[tuple[Fact, LauncherLink]]: ...
+    def credits(self, subject: Subject) -> list[Credit]: ...
+
+
+class EngineBackend:
+    """The real backend: subject store, tool installer, engine and catalogue."""
+
+    def __init__(self, cases_dir: Path | None = None) -> None:
+        self._cases_dir = cases_dir
+        self._catalogue = None
+
+    def cases_dir(self) -> Path:
+        if self._cases_dir is None:
+            from trawl.config import Config
+            from trawl.paths import default_cases_dir
+
+            self._cases_dir = Config.load().cases_dir or default_cases_dir()
+        self._cases_dir.mkdir(parents=True, exist_ok=True)
+        return self._cases_dir
+
+    def list_subjects(self) -> list[tuple[Path, str, int, int]]:
+        from trawl.store import list_subjects
+
+        summaries = sorted(list_subjects(self.cases_dir()), key=lambda s: s.updated_at, reverse=True)
+        return [(s.dir, s.label, s.fact_count, s.finding_count) for s in summaries]
+
+    def create_subject(self, label: str) -> Path:
+        from trawl.store import create_subject
+
+        return create_subject(label, self.cases_dir())[1]
+
+    def load(self, subject_dir: Path) -> Subject:
+        from trawl.store import load_subject
+
+        return load_subject(subject_dir)
+
+    def add_fact(self, subject_dir: Path, kind: str, value: str) -> Fact:
+        from trawl.engine import add_fact
+
+        return add_fact(subject_dir, kind, value)
+
+    def remove_fact(self, subject_dir: Path, fact_id: str) -> None:
+        from trawl.engine import remove_fact
+
+        remove_fact(subject_dir, fact_id)
+
+    def add_lead(self, subject_dir: Path, kind: str, value: str, from_finding: str) -> Fact:
+        from trawl.leads import Lead
+        from trawl.store import add_lead
+
+        return add_lead(subject_dir, Lead(kind, value, from_finding, "unverified"))
+
+    def set_verdict(self, subject_dir: Path, finding_id: str, verdict: Verdict) -> None:
+        from trawl.engine import set_verdict
+
+        set_verdict(subject_dir, finding_id, verdict)
+
+    def set_active(self, subject_dir: Path, active: bool) -> None:
+        from trawl.store import update_subject
+
+        def apply(subject: Subject) -> None:
+            subject.active = active
+
+        update_subject(subject_dir, apply)
+
+    def proxy_label(self) -> str:
+        from trawl.config import Config
+
+        return Config.load().proxy or "none"
+
+    def _manifests(self):
+        from trawl.tools.manifest import load_manifests
+
+        return load_manifests()
+
+    def missing_tools(self, kind: str, active: bool) -> list[str]:
+        from trawl.tools.installer import is_installed, is_supported
+
+        return sorted(
+            m.name for m in self._manifests().values()
+            if m.modes_for(kind, active) and is_supported(m) and not is_installed(m)
+        )
+
+    def install_tools(self, names: list[str], progress: Callable[[str], None]) -> list[str]:
+        """Install the named tools; returns one result line per tool."""
+        from trawl.config import Config
+        from trawl.proxy import ProxySettings
+        from trawl.tools.installer import install
+
+        manifests = self._manifests()
+        proxy = ProxySettings(Config.load().proxy)
+        lines = []
+        for name in names:
+            result = install(manifests[name], proxy=proxy, progress=progress)
+            lines.append(f"{name}: {result.message}")
+            progress(lines[-1])
+        return lines
+
+    async def run_fact(self, subject_dir: Path, fact_id: str, on_event: Callable[[ToolEvent], None]) -> None:
+        from trawl.config import Config
+        from trawl.engine import EngineOptions, run_fact
+        from trawl.proxy import ProxySettings
+
+        config = Config.load()
+        options = EngineOptions(
+            active=None, only=None, skip=set(), proxy=ProxySettings(config.proxy), concurrency=config.concurrency,
+        )
+
+        def relay(event) -> None:
+            status = getattr(event, "status", None)
+            if status is None:
+                on_event(ToolEvent(event.tool, fact_id, "running", ""))
+            else:
+                on_event(ToolEvent(status.tool, fact_id, status.state, status.message))
+
+        record = await run_fact(subject_dir, fact_id, options, relay)
+        # Pre-run statuses (not installed, can't be proxied, ...) never emit events.
+        for status in record.statuses:
+            on_event(ToolEvent(status.tool, fact_id, status.state, status.message))
+
+    def links(self, subject: Subject, per_fact: int) -> list[tuple[Fact, LauncherLink]]:
+        from trawl.catalogue.framework import load_framework
+        from trawl.catalogue.launcher import LinkFilters, links_for
+        from trawl.catalogue.overlay import load_overlay
+        from trawl.detect import detect
+
+        if self._catalogue is None:
+            self._catalogue = (load_framework().entries, load_overlay())
+        catalogue, overlay = self._catalogue
+        rows = []
+        for fact in subject.facts:
+            try:
+                target = detect(fact.value, forced=fact.kind)
+            except ValueError:
+                continue
+            for link in links_for(target, catalogue, overlay, LinkFilters())[:per_fact]:
+                rows.append((fact, link))
+        return rows
+
+    def credits(self, subject: Subject) -> list[Credit]:
+        from trawl.report.render import credits_for
+
+        return credits_for(subject)

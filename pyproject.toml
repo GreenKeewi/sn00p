@@ -17,6 +17,8 @@ dependencies = [
     "platformdirs",
     "pyyaml",
     "rich",
+    "textual",
+    "textual-serve",
     "tldextract",
     "tomli; python_version < '3.11'",
     "typer",
