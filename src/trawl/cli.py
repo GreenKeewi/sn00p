@@ -1,8 +1,20 @@
+import json
+import webbrowser
+from dataclasses import asdict
+from itertools import islice
 from typing import Annotated
 
 import typer
+from rich.console import Console
+from rich.table import Table
+from rich.text import Text
 
 from trawl import __version__
+from trawl.catalogue.framework import load_framework
+from trawl.catalogue.launcher import LinkFilters, links_for
+from trawl.catalogue.overlay import load_overlay
+from trawl.detect import detect
+from trawl.models import LauncherLink
 
 app = typer.Typer()
 
@@ -18,3 +30,69 @@ def main(
     version: Annotated[bool, typer.Option("--version", callback=_show_version, is_eager=True)] = False,
 ) -> None:
     """Launch OSINT resources for a target."""
+
+
+def _print_links(links: list[LauncherLink], show_all: bool) -> None:
+    console = Console()
+    if not links:
+        console.print("No links match this target and filters.")
+        return
+    categories: dict[str, list[LauncherLink]] = {}
+    for link in links:
+        category = link.category_path[0] if link.category_path else "General"
+        categories.setdefault(category, []).append(link)
+
+    for hint in sorted({link.paste_hint for link in links if link.paste_hint}):
+        console.print(Text(hint, style="dim"))
+
+    for category, rows in categories.items():
+        table = Table(title=Text(category), title_justify="left", box=None)
+        table.add_column("name", ratio=2)
+        table.add_column("link", ratio=4, overflow="fold")
+        table.add_column("tags", ratio=1)
+        for link in rows if show_all else rows[:15]:
+            signup = {True: "signup", False: "no signup", None: None}[link.registration]
+            tags = ", ".join(tag for tag in (link.pricing, signup, link.opsec) if tag)
+            destination = Text(link.url)
+            if link.paste_hint:
+                instruction = link.paste_hint.partition(":")[0].lower()
+                destination.append(f" ({instruction})", style="dim")
+            table.add_row(Text(link.name), destination, Text(tags))
+        console.print(table)
+        if not show_all and len(rows) > 15:
+            console.print(f"+{len(rows) - 15} more (use --all)")
+
+
+@app.command("links")
+def links_command(
+    target: str,
+    forced: Annotated[str | None, typer.Option("--type")] = None,
+    region: Annotated[str | None, typer.Option("--region")] = None,
+    free: Annotated[bool, typer.Option("--free")] = False,
+    no_signup: Annotated[bool, typer.Option("--no-signup")] = False,
+    passive: Annotated[bool, typer.Option("--passive")] = False,
+    show_all: Annotated[bool, typer.Option("--all")] = False,
+    open_count: Annotated[int, typer.Option("--open", min=0)] = 0,
+    json_output: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """List resources and prefilled links for a target."""
+    try:
+        detected = detect(target, forced, region)
+    except ValueError as error:
+        raise typer.BadParameter(str(error), param_hint="--type") from error
+
+    catalogue = load_framework()
+    if catalogue.notice:
+        typer.echo(catalogue.notice, err=True)
+    if detected.hint:
+        typer.echo(f"Guessed {detected.kind}. {detected.hint}.", err=True)
+
+    filters = LinkFilters(free_only=free, no_signup=no_signup, passive_only=passive, include_dead=show_all)
+    links = links_for(detected, catalogue.entries, load_overlay(), filters)
+    if json_output:
+        typer.echo(json.dumps([asdict(link) for link in links]))
+    else:
+        _print_links(links, show_all)
+
+    for link in islice((link for link in links if link.filled), open_count):
+        webbrowser.open(link.url, new=2)
