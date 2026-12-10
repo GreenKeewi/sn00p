@@ -1,0 +1,6 @@
+/.venv/
+/dist/
+/trawl-cases/
+__pycache__/
+.pytest_cache/
+*.py[cod]
