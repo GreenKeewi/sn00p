@@ -38,10 +38,7 @@ def test_leads_skip_big_platform_domains():
     finding = _finding("one", urls=["https://www.github.com/jlee", "https://staff.example.co.uk/about"])
     subject.findings = [finding]
 
-    assert {(lead.kind, lead.value) for lead in leads_for(subject)} == {
-        ("url", "https://www.github.com/jlee"), ("url", "https://staff.example.co.uk/about"),
-        ("domain", "example.co.uk"),
-    }
+    assert {(lead.kind, lead.value) for lead in leads_for(subject)} == {("domain", "example.co.uk")}
 
 
 def test_leads_sorted_by_level_and_keeps_best_source():
