@@ -4,6 +4,7 @@ from pathlib import Path
 
 from trawl.models import Finding, Target
 from trawl.tools.parsers.exiftool import parse_exiftool
+from trawl.tools.parsers.theharvester import parse_theharvester
 
 
 @dataclass
@@ -23,6 +24,7 @@ class ParseOutcome:
 
 REGISTRY: dict[str, Callable[[ParseContext], list[Finding]]] = {
     "exiftool": parse_exiftool,
+    "theharvester": parse_theharvester,
 }
 
 
