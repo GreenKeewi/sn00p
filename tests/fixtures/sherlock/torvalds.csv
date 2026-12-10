@@ -1,0 +1,7 @@
+username,name,url_main,url_user,exists,http_status,response_time_s
+torvalds,7Cups,https://www.7cups.com/,https://www.7cups.com/@torvalds,Claimed,202,4.828000000008615
+torvalds,Docker Hub,https://hub.docker.com/,https://hub.docker.com/u/torvalds/,Claimed,200,32.812000000005355
+torvalds,GitHub,https://www.github.com/,https://www.github.com/torvalds,Claimed,200,47.65600000001723
+torvalds,HackerNews,https://news.ycombinator.com/,https://news.ycombinator.com/user?id=torvalds,Claimed,200,50.03100000001723
+torvalds,Keybase,https://keybase.io/,https://keybase.io/torvalds,Claimed,200,64.70300000000861
+torvalds,Reddit,https://www.reddit.com/,https://www.reddit.com/user/torvalds,Claimed,200,98.06299999999464
