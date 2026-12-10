@@ -104,14 +104,16 @@ def rewrite_reports(subject_dir: Path) -> dict[str, Path]:
 
 async def run_fact(
     subject_dir: Path, fact_id: str, opts: EngineOptions, on_event: Callable[[RunEvent], None],
+    *, stream_findings: bool = False,
 ) -> RunRecord:
-    return await _run_fact(subject_dir, fact_id, opts, on_event)
+    return await _run_fact(subject_dir, fact_id, opts, on_event, stream_findings=stream_findings)
 
 
 async def _run_fact(
     subject_dir: Path, fact_id: str, opts: EngineOptions, on_event: Callable[[RunEvent], None],
     *, formats: set[str] | None = None,
     install_missing: Callable[[list[ToolManifest]], bool] | None = None,
+    stream_findings: bool = False,
 ) -> RunRecord:
     subject = load_subject(subject_dir)
     # Active modes (they contact the target directly) run only when the user turned them on:
@@ -139,12 +141,14 @@ async def _run_fact(
 
     handle = RunHandle([], statuses)
     record = RunRecord(run_id, fact_id, started, None, statuses, opts.proxy.url is not None, False, raw_dir.as_posix())
+    total = len(planned) + len(statuses)
+    saved = 0
 
-    def persist(current: Subject) -> None:
+    def persist_findings(current: Subject) -> None:
         # A concurrent removal must not put the removed fact back into the evidence.
         seeds = [fact_id] if any(item.id == fact_id for item in current.facts) else []
         by_id = {finding.id: finding for finding in current.findings}
-        for finding in handle.findings:
+        for finding in handle.findings[saved:]:
             existing = by_id.get(finding.id)
             incoming = replace(finding, seed_facts=seeds)
             if existing is not None:
@@ -152,12 +156,33 @@ async def _run_fact(
                 incoming, = merge_findings([existing, incoming])
             by_id[finding.id] = incoming
         current.findings = list(by_id.values())
+
+    def persist(current: Subject) -> None:
+        if saved < len(handle.findings):
+            persist_findings(current)
         current.runs.append(record)
 
+    def relay(event: RunEvent) -> None:
+        nonlocal saved
+        added = None
+        if event.phase == "done":
+            added = 0
+            if saved < len(handle.findings):
+                def save(current: Subject) -> None:
+                    nonlocal added
+                    before = len(current.findings)
+                    persist_findings(current)
+                    added = len(current.findings) - before
+
+                _update_and_report(subject_dir, save, formats)
+                saved = len(handle.findings)
+        on_event(replace(event, total=total, new_findings=added))
+
     try:
+        emit = relay if stream_findings else on_event
         for status in statuses:
-            on_event(RunEvent(status.tool, "done", status))
-        await run_tools(planned, run_options, handle, on_event)
+            emit(RunEvent(status.tool, "done", status))
+        await run_tools(planned, run_options, handle, emit)
     except (asyncio.CancelledError, KeyboardInterrupt):
         record.interrupted = True
         raise

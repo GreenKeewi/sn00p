@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 import webbrowser
+from collections import Counter
+from dataclasses import replace
 from pathlib import Path
+from time import monotonic
 from urllib.parse import urlsplit
 
+from rich.style import Style
 from rich.text import Text
 from textual import on, work
 from textual.app import App, ComposeResult
@@ -13,14 +18,17 @@ from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.coordinate import Coordinate
 from textual.screen import ModalScreen, Screen
-from textual.widgets import Button, DataTable, Footer, Input, Label, Select, Static, TabbedContent, TabPane
+from textual.timer import Timer
+from textual.widgets import Button, DataTable, Footer, Input, Label, Select, Static, TabbedContent, TabPane, Tabs
 
 from sn00p.detect import detect
 from sn00p.findings import INFRASTRUCTURE_LABELS, is_infrastructure
 from sn00p.leads import Lead, leads_for
 from sn00p.models import Fact, Finding, Subject
+from sn00p.profile import PROFILE_EMPTY, PROFILE_SECTIONS, build_profile
 from sn00p.scoring import Match, score_finding
 from sn00p.tui.backend import FACT_KINDS, Backend, EngineBackend, ToolEvent
+from sn00p.tui.web import WebWorkspace
 
 LEVELS = {
     "strong": ("●●●", "strong", "bold"),
@@ -29,14 +37,15 @@ LEVELS = {
 }
 LEVEL_ORDER = {"strong": 0, "possible": 1, "unverified": 2}
 STATES = {
-    "running": "⟳ running",
-    "ok": "✓ done",
-    "partial": "◐ partial",
-    "failed": "✗ failed",
-    "timeout": "✗ timed out",
-    "skipped": "– skipped",
-    "unavailable": "– not on this OS",
-    "interrupted": "■ stopped",
+    "running": ("… running", "running"),
+    "ok": ("✓ done", "done"),
+    "partial": ("◐ partial", "warning"),
+    "failed": ("✗ failed", "failed"),
+    "timeout": ("⧗ timed out", "warning"),
+    "not_installed": ("– not installed", "warning"),
+    "skipped": ("– skipped", "muted"),
+    "unavailable": ("– unavailable", "muted"),
+    "interrupted": ("– cancelled", "muted"),
 }
 FILTERS = ["all", "strong", "confirmed", "rejected", "infrastructure"]
 FILTER_LABELS = {
@@ -70,6 +79,11 @@ def short_url(url: str) -> str:
 def level_text(match: Match) -> Text:
     dots, word, style = LEVELS[match.level]
     return Text(f"{dots} {word}", style=style)
+
+
+def elapsed_time(seconds: float) -> str:
+    minutes, seconds = divmod(int(max(0, seconds)), 60)
+    return f"{minutes}:{seconds:02d}"
 
 
 def finding_label(finding: Finding) -> str:
@@ -233,8 +247,11 @@ class SubjectListScreen(Screen):
 
 
 class SubjectScreen(Screen):
+    COMPONENT_CLASSES = {f"tool-state-{color}" for _, color in STATES.values()}
+
     BINDINGS = [
         Binding("a", "add_fact", "Add fact"),
+        Binding("w", "web", "Web"),
         Binding("y", "verdict('confirmed')", "It's them"),
         Binding("n", "verdict('rejected')", "Not them"),
         Binding("u", "verdict('unreviewed')", "Undo"),
@@ -245,6 +262,8 @@ class SubjectScreen(Screen):
         Binding("i", "install", "Install tools"),
         Binding("f", "cycle_filter", "Filter"),
         Binding("t", "toggle_active", "Active mode"),
+        *(Binding(key, f"cross_pane('{key}')", show=False, priority=True)
+          for key in ("left", "right", "up", "down")),
         Binding("escape,q", "back", "Back"),
     ]
 
@@ -256,6 +275,14 @@ class SubjectScreen(Screen):
         self.matches: dict[str, Match] = {}
         self.leads: list[Lead] = []
         self.filter = "all"
+        self.running: dict[str, ToolEvent] = {}
+        self.run_totals: dict[str, int] = {}
+        self.run_states: dict[str, str] = {}
+        self.running_facts: set[str] = set()
+        self.progress_hide: Timer | None = None
+        self.web_workspace: WebWorkspace | None = None
+        self.web_lock = asyncio.Lock()
+        self.subject_mtime: int | None = None
 
     @property
     def backend(self) -> Backend:
@@ -263,6 +290,7 @@ class SubjectScreen(Screen):
 
     def compose(self) -> ComposeResult:
         yield Static("", id="bar")
+        yield Static("", id="run-progress")
         with Horizontal(id="top"):
             with Vertical(id="facts-pane"):
                 yield Label("Facts", classes="pane-title")
@@ -281,6 +309,9 @@ class SubjectScreen(Screen):
                     id="findings-empty", classes="empty",
                 )
                 yield Static("", id="detail")
+            with TabPane("Profile", id="tab-profile"):
+                yield DataTable(id="profile", cursor_type="row")
+                yield Static(Text(PROFILE_EMPTY), id="profile-empty", classes="empty")
             with TabPane("Leads", id="tab-leads"):
                 yield Static(
                     "Found on profiles. Nothing runs until you press Enter to add one as a fact.", classes="muted",
@@ -306,18 +337,24 @@ class SubjectScreen(Screen):
         tools.add_column("For", key="for")
         tools.add_column("State", key="state")
         tools.add_column("Note", key="note")
+        self.query_one("#profile", DataTable).add_columns("", "Confirmed", "From")
         self.query_one("#findings", DataTable).add_columns("Match", "Finding", "Why", "Verdict")
         self.query_one("#leads", DataTable).add_columns("Lead", "Found on", "Match there")
         self.query_one("#links", DataTable).add_columns("For", "Site", "Tags", "Link")
         self.query_one("#credits", DataTable).add_columns("Name", "By", "License", "Source")
         self.reload()
         self.load_tool_history()
+        self.query_one("#run-progress").display = False
+        self.set_interval(1, self.update_progress)
+        self.set_interval(2, self.reload_if_changed)
+        self.query_one("#facts", DataTable).focus()
         if self.ask_first_fact:
             self.action_add_fact()
 
     # ------------------------------------------------------------ data → tables
 
     def reload(self) -> None:
+        self.subject_mtime = self.read_subject_mtime()
         self.subject = self.backend.load(self.folder)
         subject = self.subject
         # Infrastructure (subdomains, IPs…) isn't about the person: no scores, no verdicts.
@@ -325,9 +362,22 @@ class SubjectScreen(Screen):
         self.leads = leads_for(subject)
         self.refresh_bar()
         self.fill_facts()
+        self.fill_profile()
         self.fill_findings()
         self.fill_leads()
         self.load_links()
+
+    def read_subject_mtime(self) -> int | None:
+        try:
+            return (self.folder / "subject.json").stat().st_mtime_ns
+        except OSError:
+            return None
+
+    def reload_if_changed(self) -> None:
+        mtime = self.read_subject_mtime()
+        if mtime is not None and mtime != self.subject_mtime:
+            self.reload()
+            self.load_tool_history()
 
     def refresh_bar(self) -> None:
         subject = self.subject
@@ -340,13 +390,40 @@ class SubjectScreen(Screen):
     def fill_facts(self) -> None:
         table = self.query_one("#facts", DataTable)
         keep = table.cursor_row
+        keep_key = self.cursor_key("facts")
         table.clear()
         for fact in self.subject.facts:
             table.add_row(fact.kind, fact.value, "you" if fact.source == "user" else "lead", key=fact.id)
-        table.display = bool(self.subject.facts)
         self.query_one("#facts-empty").display = not self.subject.facts
         if self.subject.facts:
-            table.move_cursor(row=min(keep, len(self.subject.facts) - 1))
+            row = table.get_row_index(keep_key) if keep_key is not None and keep_key in table.rows else keep
+            table.move_cursor(row=min(row, len(self.subject.facts) - 1))
+
+    def fill_profile(self) -> None:
+        table = self.query_one("#profile", DataTable)
+        keep = table.cursor_coordinate
+        table.clear()
+        profile = build_profile(self.subject)
+        self.query_one("#profile-empty").display = not profile.sections
+        self.profile_urls: dict[int, str] = {}
+        groups = [(PROFILE_SECTIONS[section], items) for section, items in profile.sections.items()]
+        groups.extend(
+            (f"To check · {PROFILE_SECTIONS[section].lower()}", items)
+            for section, items in profile.to_check.items()
+        )
+        for title, items in groups:
+            for index, item in enumerate(items):
+                value = Text(item.value)
+                if item.url:
+                    value.stylize(Style(link=item.url, underline=True))
+                    self.profile_urls[table.row_count, 1] = item.url
+                sources = Text(", ").join(Text(source.label, style="dim") for source in item.sources)
+                link = item.url or next((source.url for source in item.sources if source.url), None)
+                if link:
+                    self.profile_urls[table.row_count] = link
+                table.add_row(Text(title if index == 0 else "", style="bold"), value, sources)
+        if table.row_count:
+            table.move_cursor(row=min(keep.row, table.row_count - 1))
 
     def visible_findings(self) -> list[Finding]:
         verdicts = self.subject.verdicts
@@ -373,6 +450,7 @@ class SubjectScreen(Screen):
     def fill_findings(self) -> None:
         table = self.query_one("#findings", DataTable)
         keep = table.cursor_row
+        keep_key = self.cursor_key("findings")
         table.clear()
         rows = self.visible_findings()
         infra_total = sum(is_infrastructure(f) for f in self.subject.findings)
@@ -388,11 +466,7 @@ class SubjectScreen(Screen):
             )
             self.query_one("#findings-empty").display = not rows
             self.query_one("#findings-empty", Static).update("No infrastructure results. Press f to change the filter.")
-            if rows:
-                table.move_cursor(row=min(keep, min(len(rows), INFRASTRUCTURE_ROWS) - 1))
-                self.show_detail(rows[table.cursor_row])
-            else:
-                self.query_one("#detail", Static).update("")
+            self.restore_finding_cursor(table, rows[:INFRASTRUCTURE_ROWS], keep_key, keep)
             return
         for finding in rows:
             match = self.matches[finding.id]
@@ -415,11 +489,15 @@ class SubjectScreen(Screen):
             "No findings yet. Add a fact and sn00p runs every tool that can use it."
             if not total else "Nothing matches this filter. Press f to change it."
         )
-        if rows:
-            table.move_cursor(row=min(keep, len(rows) - 1))
-            self.show_detail(rows[table.cursor_row])
-        else:
+        self.restore_finding_cursor(table, rows, keep_key, keep)
+
+    def restore_finding_cursor(self, table: DataTable, rows: list[Finding], key: str | None, index: int) -> None:
+        if not rows:
             self.query_one("#detail", Static).update("")
+            return
+        row = table.get_row_index(key) if key is not None and key in table.rows else index
+        table.move_cursor(row=min(row, len(rows) - 1))
+        self.show_detail(rows[table.cursor_row])
 
     def fill_leads(self) -> None:
         table = self.query_one("#leads", DataTable)
@@ -433,7 +511,6 @@ class SubjectScreen(Screen):
                 level_text(Match(lead.from_level, [], [])),
                 key=str(index),
             )
-        table.display = bool(self.leads)
         self.query_one("#leads-empty").display = not self.leads
         self.query_one("#tabs", TabbedContent).get_tab("tab-leads").label = (
             f"Leads ({len(self.leads)})" if self.leads else "Leads"
@@ -471,25 +548,97 @@ class SubjectScreen(Screen):
         for record in self.subject.runs:
             latest[record.fact_id] = record
         for record in latest.values():
+            if record.fact_id in self.running_facts:
+                continue
             for status in record.statuses:
-                self.on_tool_event(ToolEvent(status.tool, record.fact_id, status.state, status.message))
+                self.on_tool_event(ToolEvent(status.tool, record.fact_id, status.state, status.message), history=True)
 
-    def on_tool_event(self, event: ToolEvent) -> None:
+    def on_tool_event(self, event: ToolEvent, *, history: bool = False) -> None:
         table = self.query_one("#tools", DataTable)
         facts = {fact.id: fact for fact in self.subject.facts}
         key = f"{event.fact_id}:{event.tool}"
+        tool = event.tool
+        if event.mode != "default":
+            key += f":{event.mode}"
+            tool += f" · {event.mode}"
         for_text = facts[event.fact_id].value if event.fact_id in facts else "removed fact"
-        state = Text(STATES.get(event.state, event.state), style="dim" if event.state in {"skipped", "unavailable"} else "")
         note = event.message
+        status = event.state
         if note.startswith("not installed"):
-            note = "not installed · select the fact, press i"
+            status = "not_installed"
+            note = "select the fact, press i"
+        label, color = STATES.get(status, (f"– {status}", "muted"))
+        state = Text(label, style=self.get_component_rich_style(f"tool-state-{color}"))
+        if event.state == "running":
+            event = replace(event, started_at=monotonic() if event.started_at is None else event.started_at)
+            self.running[key] = event
         if key in table.rows:
-            table.update_cell(key, "state", state)
+            table.update_cell(key, "state", state, update_width=True)
             table.update_cell(key, "note", note, update_width=True)
         else:
-            table.add_row(event.tool, for_text, state, note, key=key)
+            table.add_row(tool, for_text, state, note, key=key)
         table.display = True
         self.query_one("#tools-empty").display = False
+        if history:
+            return
+        if event.total is not None:
+            self.run_totals[event.fact_id] = event.total
+        self.run_states[key] = event.state
+        if event.state != "running" and self.running.pop(key, None) is not None:
+            count = event.new_findings
+            notice = f"{event.tool} · {label}"
+            if count is not None and event.state in {"ok", "partial"}:
+                notice = f"+{count} from {event.tool}"
+            self.notify(notice, timeout=3)
+        self.update_progress()
+
+    def update_progress(self) -> None:
+        if not self.running:
+            if self.running_facts and self.progress_hide is None:
+                self.query_one("#run-progress").display = False
+            return
+        now = monotonic()
+        table = self.query_one("#tools", DataTable)
+        elapsed = sorted(
+            ((key, event, now - event.started_at) for key, event in self.running.items()),
+            key=lambda row: row[2], reverse=True,
+        )
+        labels = [f"running {len(elapsed)} of {max(sum(self.run_totals.values()), len(self.run_states))}"]
+        for key, event, seconds in elapsed:
+            time = elapsed_time(seconds)
+            table.update_cell(key, "note", time, update_width=True)
+            labels.append(f"{event.tool} {time}")
+        progress = self.query_one("#run-progress", Static)
+        _, longest, seconds = elapsed[0]
+        if longest.timeout_s:
+            filled = min(10, int(10 * max(0, seconds) / longest.timeout_s))
+            bar = "█" * filled + "░" * (10 - filled)
+            budget = f"{bar} {elapsed_time(seconds)} of {elapsed_time(longest.timeout_s)}"
+            # Keep the elapsed/timeout label on screen when the tool list is wider than the pane.
+            width = progress.content_size.width
+            if width and len(" · ".join([*labels, budget])) > width:
+                labels.insert(1, budget)
+            else:
+                labels.append(budget)
+        progress.update(Text(" · ".join(labels), no_wrap=True, overflow="ellipsis"))
+        progress.display = True
+
+    def finish_progress(self) -> None:
+        if not self.run_states:
+            return
+        counts = Counter(self.run_states.values())
+        labels = {"ok": "ok", "partial": "partial", "failed": "failed", "timeout": "timed out",
+                  "skipped": "skipped", "unavailable": "unavailable", "interrupted": "cancelled"}
+        summary = ", ".join(f"{counts[state]} {label}" for state, label in labels.items() if counts[state])
+        progress = self.query_one("#run-progress", Static)
+        progress.update(Text(f"done · {summary}"))
+        progress.display = True
+
+        def hide() -> None:
+            progress.display = False
+            self.progress_hide = None
+
+        self.progress_hide = self.set_timer(3, hide)
 
     @work(thread=True, exclusive=True, group="links")
     def load_links(self) -> None:
@@ -529,6 +678,10 @@ class SubjectScreen(Screen):
         return table.coordinate_to_cell_key(Coordinate(table.cursor_row, 0)).row_key.value
 
     def check_action(self, action: str, parameters: tuple) -> bool | None:
+        if action == "cross_pane":
+            return self.app.screen is self and self.arrow_target(parameters[0]) is not None
+        if action == "web":
+            return not self.app.is_web
         focus = self.focused_id()
         if action == "verdict":
             return focus == "findings" and self.filter != "infrastructure"
@@ -537,15 +690,74 @@ class SubjectScreen(Screen):
         if action in {"rerun", "remove_fact", "install"}:
             return focus == "facts"
         if action == "open":
-            return focus in {"findings", "links"}
+            return focus in {"findings", "links", "profile"}
         if action == "cycle_filter":
             return self.query_one("#tabs", TabbedContent).active == "tab-findings"
         return True
 
     def on_descendant_focus(self) -> None:
+        focus = self.focused
+        self.query_one("#facts-pane").set_class(self.focused_id() == "facts", "focused-pane")
+        self.query_one("#tools-pane").set_class(self.focused_id() == "tools", "focused-pane")
+        tabs = self.query_one("#tabs", TabbedContent)
+        tabs.set_class(focus is not None and tabs in focus.ancestors, "focused-pane")
         self.refresh_bindings()
 
+    def arrow_target(self, direction: str) -> DataTable | Tabs | None:
+        focused = self.focused
+        if isinstance(focused, Tabs):
+            if direction == "up":
+                return self.query_one("#facts", DataTable)
+            if direction == "down":
+                pane = self.query_one("#tabs", TabbedContent).active_pane
+                return pane.query_one(DataTable) if pane else None
+        if not isinstance(focused, DataTable):
+            return None
+        if focused.id in {"facts", "tools"}:
+            # These row-cursor tables have horizontal scrolling disabled.
+            if focused.id == "facts" and direction == "right":
+                return self.query_one("#tools", DataTable)
+            if focused.id == "tools" and direction == "left":
+                return self.query_one("#facts", DataTable)
+            if direction == "down" and focused.cursor_row >= focused.row_count - 1:
+                return self.query_one("#tabs Tabs", Tabs)
+        elif direction == "up" and focused.cursor_row == 0:
+            return self.query_one("#tabs Tabs", Tabs)
+        return None
+
+    def action_cross_pane(self, direction: str) -> None:
+        target = self.arrow_target(direction)
+        if target is not None:
+            target.focus()
+
     # ------------------------------------------------------------ actions
+
+    @work(group="web")
+    async def action_web(self) -> None:
+        async with self.web_lock:
+            workspace = self.web_workspace
+            if workspace is not None:
+                await workspace.stop()
+                self.web_workspace = None
+                self.notify("web workspace stopped", timeout=3)
+                return
+            workspace = self.web_workspace = WebWorkspace()
+            try:
+                launch = await workspace.start(self.folder)
+                opened = await asyncio.to_thread(webbrowser.open, launch, new=2)
+                if not opened:
+                    raise OSError("Browser did not open.")
+            except (OSError, ValueError, asyncio.TimeoutError):
+                await workspace.stop()
+                self.web_workspace = None
+                self.notify("couldn't open the web workspace · press w to try again", severity="warning")
+            else:
+                address = launch.partition("?")[0]
+                self.notify(f"web workspace at {address} · press w again to stop", timeout=5)
+
+    async def on_unmount(self) -> None:
+        if self.web_workspace is not None:
+            await self.web_workspace.stop()
 
     def action_back(self) -> None:
         if len(self.app.screen_stack) > 2:
@@ -599,23 +811,36 @@ class SubjectScreen(Screen):
 
     @work(group="runs")
     async def run_fact(self, fact: Fact) -> None:
-        events: list[ToolEvent] = []
+        if fact.id in self.running_facts:
+            return
+        if not self.running_facts:
+            self.run_states.clear()
+            self.run_totals.clear()
+            if self.progress_hide is not None:
+                self.progress_hide.stop()
+                self.progress_hide = None
+                self.query_one("#run-progress").display = False
+        self.running_facts.add(fact.id)
 
         def relay(event: ToolEvent) -> None:
-            events.append(event)
             self.on_tool_event(event)
+            if event.new_findings:
+                self.reload()
 
-        self.notify(f"Checking {fact_label(fact)}…", timeout=3)
-        await self.backend.run_fact(self.folder, fact.id, relay)
-        before = len(self.subject.findings)
-        self.reload()
-        if not events:
+        try:
+            await self.backend.run_fact(self.folder, fact.id, relay)
+            self.reload()
+        finally:
+            self.running_facts.remove(fact.id)
+            for event in list(self.running.values()):
+                if event.fact_id == fact.id:
+                    self.on_tool_event(replace(event, state="interrupted"))
+            if not self.running_facts:
+                self.finish_progress()
+        if not any(key.startswith(f"{fact.id}:") for key in self.run_states):
             self.notify(
                 f"No tools take a {fact.kind}. sn00p uses it to check matches, and the Links tab has sites to search."
             )
-            return
-        new = len(self.subject.findings) - before
-        self.notify(f"Done with {fact_label(fact)}: {new} new finding{'s' if new != 1 else ''}.")
 
     def action_verdict(self, verdict: str) -> None:
         key = self.cursor_key("findings")
@@ -657,6 +882,10 @@ class SubjectScreen(Screen):
             key = self.cursor_key("links")
             if key is not None:
                 webbrowser.open(self.link_urls[key], new=2)
+        elif focus == "profile":
+            url = self.profile_urls.get(self.query_one("#profile", DataTable).cursor_row)
+            if url:
+                webbrowser.open(url, new=2)
 
     def selected_fact(self) -> Fact | None:
         key = self.cursor_key("facts")

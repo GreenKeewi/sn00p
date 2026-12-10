@@ -8,11 +8,23 @@ SameSite=Strict cookie.
 
 from __future__ import annotations
 
+import asyncio
+import atexit
+import errno
+import os
 import secrets
+import socket
+import subprocess
+import sys
+from contextlib import nullcontext
 from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import urlsplit
 
 from aiohttp import web
 from textual_serve.server import Server
+
+from sn00p.tools.runner import _kill_process_tree
 
 WEB_HOST = "127.0.0.1"
 COOKIE = "sn00p_token"
@@ -72,3 +84,110 @@ class LocalServer(Server):
 
         app.middlewares.append(guard)
         return app
+
+
+def serve_local(command: str, port: int) -> None:
+    with socket.socket() as listener:
+        if os.name == "nt":
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        # Keep the selected socket through startup so no other process can take its port.
+        for candidate in range(port, 65536):
+            try:
+                listener.bind((WEB_HOST, candidate))
+                break
+            except OSError as error:
+                if error.errno not in {errno.EADDRINUSE, 10048} and getattr(error, "winerror", None) != 10013:
+                    raise
+        else:
+            raise OSError("No local port is available for the web workspace.")
+        server = LocalServer(command, port=listener.getsockname()[1])
+        server.initialize_logging()
+
+        def ready(_message: str) -> None:
+            print("Open this link on this computer:", flush=True)
+            print(f"  {server.launch_url}", flush=True)
+            print("Ctrl+C stops it.", flush=True)
+
+        web.run_app(server._make_app(), sock=listener, print=ready, shutdown_timeout=2)
+
+
+class WebWorkspace:
+    """Own the local server subprocess and keep its launch URL out of the TUI."""
+
+    def __init__(self) -> None:
+        self.process: asyncio.subprocess.Process | None = None
+        self.job = nullcontext()
+        self.terminate_job = None
+        self.drain: asyncio.Task | None = None
+        self.stopping: asyncio.Task | None = None
+
+    async def start(self, folder: Path) -> str:
+        if os.name == "nt":
+            group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
+        else:
+            group = {"start_new_session": True}
+        self.process = await asyncio.create_subprocess_exec(
+            sys.executable, "-m", "sn00p", "tui", "--web", "--subject", str(folder.absolute()),
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **group,
+        )
+        if os.name == "nt":
+            from sn00p.tools._windows_job import process_job
+
+            self.job = process_job(self.process.pid)
+        self.terminate_job = self.job.__enter__()
+        atexit.register(self.kill_at_exit)
+        try:
+            launch = await asyncio.wait_for(self.read_launch_url(), timeout=10)
+            self.drain = asyncio.create_task(self.drain_stdout(self.process))
+            return launch
+        except BaseException:
+            await self.stop()
+            raise
+
+    async def read_launch_url(self) -> str:
+        assert self.process is not None and self.process.stdout is not None
+        while line := await self.process.stdout.readline():
+            url = line.decode("utf-8", errors="replace").strip()
+            if url.startswith(f"http://{WEB_HOST}:"):
+                parts = urlsplit(url)
+                if parts.hostname == WEB_HOST and parts.port and parts.path == "/" and parts.query.startswith("token="):
+                    return url
+        raise OSError("Web workspace stopped before it was ready.")
+
+    async def drain_stdout(self, process: asyncio.subprocess.Process) -> None:
+        assert process.stdout is not None
+        while await process.stdout.read(4096):
+            pass
+
+    async def stop(self) -> None:
+        process = self.process
+        if process is None:
+            return
+        if self.stopping is None:
+            self.stopping = asyncio.create_task(self.stop_process(process))
+        await asyncio.shield(self.stopping)
+
+    async def stop_process(self, process: asyncio.subprocess.Process) -> None:
+        if os.name != "nt" and process.returncode is None and self.drain is not None:
+            try:
+                process.terminate()
+                await asyncio.wait_for(process.wait(), timeout=5)
+            except (asyncio.TimeoutError, ProcessLookupError):
+                pass
+        await _kill_process_tree(process, self.terminate_job)
+        if self.drain is not None:
+            await self.drain
+        else:
+            await self.drain_stdout(process)
+        await process.wait()
+        self.job.__exit__(None, None, None)
+        self.process = None
+        atexit.unregister(self.kill_at_exit)
+
+    def kill_at_exit(self) -> None:
+        # The app loop may already be closed, so don't await its process transport.
+        if self.process is not None:
+            try:
+                asyncio.run(_kill_process_tree(self.process, self.terminate_job))
+            finally:
+                self.job.__exit__(None, None, None)

@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from time import monotonic
 from typing import Protocol
 
 from sn00p.models import Credit, Fact, LauncherLink, Subject, Verdict
@@ -27,6 +28,11 @@ class ToolEvent:
     fact_id: str
     state: str  # "running", "ok", "partial", "failed", "timeout", "skipped", "unavailable", "interrupted"
     message: str
+    started_at: float | None = None  # monotonic seconds
+    timeout_s: float | None = None
+    mode: str = "default"
+    total: int | None = None
+    new_findings: int | None = None
 
 
 class Backend(Protocol):
@@ -147,21 +153,21 @@ class EngineBackend:
         from sn00p.proxy import ProxySettings
 
         config = Config.load()
+        manifests = self._manifests()
         options = EngineOptions(
             active=None, only=None, skip=set(), proxy=ProxySettings(config.proxy), concurrency=config.concurrency,
         )
 
         def relay(event) -> None:
-            status = getattr(event, "status", None)
-            if status is None:
-                on_event(ToolEvent(event.tool, fact_id, "running", ""))
-            else:
-                on_event(ToolEvent(status.tool, fact_id, status.state, status.message))
+            status = event.status
+            on_event(ToolEvent(
+                event.tool, fact_id, status.state if status else "running", status.message if status else "",
+                started_at=monotonic() if status is None else None,
+                timeout_s=manifests[event.tool].timeout_s,
+                mode=event.mode, total=event.total, new_findings=event.new_findings,
+            ))
 
-        record = await run_fact(subject_dir, fact_id, options, relay)
-        # Pre-run statuses (not installed, can't be proxied, ...) never emit events.
-        for status in record.statuses:
-            on_event(ToolEvent(status.tool, fact_id, status.state, status.message))
+        await run_fact(subject_dir, fact_id, options, relay, stream_findings=True)
 
     def links(self, subject: Subject, per_fact: int) -> list[tuple[Fact, LauncherLink]]:
         from sn00p.catalogue.framework import load_framework

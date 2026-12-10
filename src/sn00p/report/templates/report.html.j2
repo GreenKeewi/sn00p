@@ -16,6 +16,28 @@ th, td { padding: .5rem; text-align: left; vertical-align: top; border-bottom: 1
 <main>
 <h1>{{ subject.label }}</h1>
 <p>Created {{ subject.created_at.isoformat() }}</p>
+{% macro profile_items(items) %}
+<ul>
+{% for item in items %}
+<li>{% if not item.url or item.url != item.value %}{{ item.value }}{% if item.url %} · {% endif %}{% endif %}{% if item.url %}<a href="{{ item.url }}">{{ item.url }}</a>{% endif %}
+  · {% for source in item.sources %}{% if source.url %}<a href="{{ source.url }}">{{ source.label }}</a>{% else %}{{ source.label }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</li>
+{% endfor %}
+</ul>
+{% endmacro %}
+<h2>Profile</h2>
+{% for section, items in profile.sections.items() %}
+<h3>{{ profile_sections[section] }}</h3>
+{{ profile_items(items) }}
+{% else %}
+<p>{{ profile_empty }}</p>
+{% endfor %}
+{% if profile.to_check %}
+<h3>To check</h3>
+{% for section, items in profile.to_check.items() %}
+<h4>Different {{ profile_sections[section] | lower }}</h4>
+{{ profile_items(items) }}
+{% endfor %}
+{% endif %}
 {% if subject.facts %}
 <h2>Facts</h2>
 <ul>

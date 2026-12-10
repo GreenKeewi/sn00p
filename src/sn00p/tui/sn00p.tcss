@@ -7,6 +7,11 @@
     background: $panel;
 }
 
+#run-progress {
+    height: 1;
+    padding: 0 1;
+}
+
 #top {
     height: 11;
 }
@@ -22,8 +27,27 @@
 
 .pane-title {
     padding: 0 1;
+    color: $text-muted;
+}
+
+#top .focused-pane .pane-title, #tabs.focused-pane Tab.-active {
+    color: $accent;
     text-style: bold;
 }
+
+#tabs Tab {
+    color: $text-muted;
+}
+
+#tabs Tabs:focus Tab.-active {
+    background: $surface;
+}
+
+SubjectScreen .tool-state-running { color: $primary; }
+SubjectScreen .tool-state-done { color: $success; }
+SubjectScreen .tool-state-warning { color: $warning; }
+SubjectScreen .tool-state-failed { color: $error; }
+SubjectScreen .tool-state-muted { color: $text-muted; }
 
 DataTable {
     height: 1fr;
