@@ -74,9 +74,9 @@ def add_fact(subject_dir: Path, kind: str, value: str, region: str | None = None
     return _add_fact(subject_dir, kind, value, region)
 
 
-def remove_fact(subject_dir: Path, fact_id: str) -> None:
+def remove_fact(subject_dir: Path, fact_id: str, *, missing_ok: bool = True) -> None:
     def remove(subject: Subject) -> None:
-        if not any(fact.id == fact_id for fact in subject.facts):
+        if not missing_ok and not any(fact.id == fact_id for fact in subject.facts):
             raise ValueError(f"Unknown fact {fact_id!r}. Use sn00p subject show to find the ID.")
         subject.facts = [fact for fact in subject.facts if fact.id != fact_id]
         for finding in subject.findings:

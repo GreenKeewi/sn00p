@@ -91,6 +91,7 @@ def test_remove_fact_keeps_findings_drops_seed(subject_dir):
     engine.update_subject(subject_dir, lambda subject: subject.findings.append(finding))
 
     engine.remove_fact(subject_dir, fact.id)
+    engine.remove_fact(subject_dir, fact.id)  # Another session may already have removed it.
 
     subject = load_subject(subject_dir)
     assert not subject.facts

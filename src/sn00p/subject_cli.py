@@ -168,7 +168,7 @@ def add_fact(
 @app.command("remove-fact", cls=_SubjectCommand)
 def remove_fact(dir: Path, fact_id: str, json_output: JsonOutput = False) -> None:
     """Remove a fact and recalculate matches."""
-    engine.remove_fact(dir, fact_id)
+    engine.remove_fact(dir, fact_id, missing_ok=False)
     if json_output:
         _json({"removed_fact_id": fact_id})
     else:
