@@ -9,6 +9,10 @@ You collect what you know about one person, company or thing (a **subject**): na
 usernames, phone numbers, domains, a city, a photo. sn00p runs every tool that can use each
 fact, then helps you work out which results are really about them.
 
+![The sn00p workspace: facts and tool runs on top, findings below with why each might be the subject](docs/images/tui.png)
+
+<sub>The workspace with a demo subject. Regenerate with `python scripts/tui_screenshot.py OUT_DIR`.</sub>
+
 ## Install
 
 sn00p needs nothing preinstalled. The installer sets up [uv](https://docs.astral.sh/uv/) and a
