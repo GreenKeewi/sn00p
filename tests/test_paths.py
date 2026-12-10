@@ -1,9 +1,9 @@
-from trawl.paths import cache_dir, data_dir, tools_dir
+from sn00p.paths import cache_dir, data_dir, tools_dir
 
 
-def test_trawl_home_overrides_dirs(monkeypatch, tmp_path):
-    home = tmp_path / "trawl"
-    monkeypatch.setenv("TRAWL_HOME", str(home))
+def test_sn00p_home_overrides_dirs(monkeypatch, tmp_path):
+    home = tmp_path / "sn00p"
+    monkeypatch.setenv("SN00P_HOME", str(home))
 
     assert data_dir() == home
     assert tools_dir() == home / "tools"

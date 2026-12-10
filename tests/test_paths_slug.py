@@ -4,8 +4,8 @@ from datetime import datetime
 
 import pytest
 
-from trawl.models import Target
-from trawl.paths import case_dir_for
+from sn00p.models import Target
+from sn00p.paths import case_dir_for
 
 NOW = datetime(2026, 12, 9, 4, 5, 6)
 RESERVED = {"con", "prn", "aux", "nul", "com1", "lpt1"}

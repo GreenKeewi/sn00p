@@ -2,15 +2,15 @@ from pathlib import Path
 
 import pytest
 
-from trawl.models import Target, finding_id
-from trawl.tools.manifest import BinaryInstall, load_manifests
+from sn00p.models import Target, finding_id
+from sn00p.tools.manifest import BinaryInstall, load_manifests
 
 FIXTURE = Path(__file__).parents[2] / "fixtures" / "phoneinfoga" / "stdout.txt"
 NUMBER = "+14155552671"
 
 
 def _parse(tmp_path, output, exit_code=0):
-    from trawl.tools.parsers import ParseContext, parse
+    from sn00p.tools.parsers import ParseContext, parse
 
     stdout = tmp_path / "stdout.txt"
     if output is not None:
@@ -113,7 +113,7 @@ def test_phoneinfoga_invalid_number_has_no_findings(tmp_path):
 
 
 def test_phoneinfoga_manifest_valid():
-    from trawl.tools.parsers import REGISTRY
+    from sn00p.tools.parsers import REGISTRY
 
     manifest = load_manifests()["phoneinfoga"]
     assert manifest.parser in REGISTRY

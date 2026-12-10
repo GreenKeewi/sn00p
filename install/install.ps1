@@ -1,11 +1,11 @@
 & {
-    # Where trawl is installed from. "trawl" on PyPI is an unrelated project, so there is
-    # no PyPI fallback: set this when trawl is published (a git URL or package name).
-    $defaultSource = ''
+    # Where sn00p is installed from: this repository, never a package index. Set SN00P_SOURCE
+    # to a git URL or a local folder to install from somewhere else.
+    $defaultSource = 'git+https://github.com/GreenKeewi/sn00p'
     $ErrorActionPreference = 'Stop'
     $PSNativeCommandUseErrorActionPreference = $false
 
-    function Invoke-TrawlUv {
+    function Invoke-Sn00pUv {
         & $uv @args
         if ($LASTEXITCODE -ne 0) {
             throw "uv tool $($args[1]) failed (exit $LASTEXITCODE)."
@@ -24,7 +24,7 @@
             $originalNoModifyPath = $env:UV_NO_MODIFY_PATH
             try {
                 $env:UV_INSTALL_DIR = $installDir
-                if ($env:TRAWL_INSTALL_NO_SHELL -eq '1') { $env:UV_NO_MODIFY_PATH = '1' }
+                if ($env:SN00P_INSTALL_NO_SHELL -eq '1') { $env:UV_NO_MODIFY_PATH = '1' }
                 $installer = Invoke-RestMethod -UseBasicParsing 'https://astral.sh/uv/install.ps1'
                 & ([scriptblock]::Create($installer))
             } finally {
@@ -37,30 +37,27 @@
             }
         }
 
-        $installed = Invoke-TrawlUv tool list 2>$null
-        $source = $env:TRAWL_SOURCE
+        $installed = Invoke-Sn00pUv tool list 2>$null
+        $source = $env:SN00P_SOURCE
         if (-not $source) { $source = $defaultSource }
-        if ($installed -cmatch '^trawl v') {
-            Write-Host 'Updating trawl...'
-            if ($env:TRAWL_SOURCE) {
-                Invoke-TrawlUv tool install --python 3.12 --managed-python --force -- $source
+        if ($installed -cmatch '^sn00p v') {
+            Write-Host 'Updating sn00p...'
+            if ($env:SN00P_SOURCE) {
+                Invoke-Sn00pUv tool install --python 3.12 --managed-python --force -- $source
             } else {
-                Invoke-TrawlUv tool upgrade trawl
+                Invoke-Sn00pUv tool upgrade sn00p
             }
         } else {
-            if (-not $source) {
-                throw 'trawl is not published yet. Set TRAWL_SOURCE to a git URL or a local copy of trawl and run this again.'
-            }
-            Write-Host 'Installing trawl...'
-            Invoke-TrawlUv tool install --python 3.12 --managed-python -- $source
+            Write-Host 'Installing sn00p...'
+            Invoke-Sn00pUv tool install --python 3.12 --managed-python -- $source
         }
 
-        if ($env:TRAWL_INSTALL_NO_SHELL -ne '1') {
-            Invoke-TrawlUv tool update-shell
+        if ($env:SN00P_INSTALL_NO_SHELL -ne '1') {
+            Invoke-Sn00pUv tool update-shell
         }
-        Write-Host 'Open a new terminal, then run: trawl'
+        Write-Host 'Open a new terminal, then run: sn00p'
     } catch {
-        [Console]::Error.WriteLine("trawl setup failed. $($_.Exception.Message)")
+        [Console]::Error.WriteLine("sn00p setup failed. $($_.Exception.Message)")
         # `irm ... | iex` runs in the user's own session: `exit` would close their window.
         if ($PSCommandPath) { exit 1 } else { return }
     }

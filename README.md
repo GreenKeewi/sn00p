@@ -1,65 +1,63 @@
-# trawl
+# sn00p
 
-trawl is an OSINT workbench for Windows, macOS and Linux. It does no lookups of its own. It
+sn00p is an OSINT workbench for Windows, macOS and Linux. It does no lookups of its own. It
 runs well-known open-source OSINT tools for you, merges what they find, and links every
 relevant site from the [OSINT Framework](https://osintframework.com). Everything it uses is
-credited below, in every report, and in `trawl credits`.
+credited below, in every report, and in `sn00p credits`.
 
 You collect what you know about one person, company or thing (a **subject**): names, emails,
-usernames, phone numbers, domains, a city, a photo. trawl runs every tool that can use each
+usernames, phone numbers, domains, a city, a photo. sn00p runs every tool that can use each
 fact, then helps you work out which results are really about them.
 
 ## Install
 
-trawl needs nothing preinstalled. The installer sets up [uv](https://docs.astral.sh/uv/) and a
-private Python, then trawl.
+sn00p needs nothing preinstalled. The installer sets up [uv](https://docs.astral.sh/uv/) and a
+private Python, then sn00p.
 
-trawl isn't published to a package index yet, so point the installer at a copy of this
-repository with `TRAWL_SOURCE`: a git URL such as `git+https://github.com/<owner>/trawl`, or a
-local folder.
+sn00p isn't published to a package index yet; the installer installs it straight from this
+repository. To install from somewhere else (a fork, a branch, a local folder), set
+`SN00P_SOURCE` to a git URL or a folder path first.
 
 **Windows (PowerShell)**
 
 ```powershell
-$env:TRAWL_SOURCE = "git+https://github.com/<owner>/trawl"
-irm https://raw.githubusercontent.com/<owner>/trawl/main/install/install.ps1 | iex
+irm https://raw.githubusercontent.com/GreenKeewi/sn00p/main/install/install.ps1 | iex
 ```
 
 **macOS / Linux**
 
 ```sh
-TRAWL_SOURCE="git+https://github.com/<owner>/trawl" sh -c "$(curl -LsSf https://raw.githubusercontent.com/<owner>/trawl/main/install/install.sh)"
+sh -c "$(curl -LsSf https://raw.githubusercontent.com/GreenKeewi/sn00p/main/install/install.sh)"
 ```
 
-If you already use uv or pipx: `uv tool install git+https://github.com/<owner>/trawl` or
-`pipx install git+https://github.com/<owner>/trawl`. Note: the `trawl` package on PyPI is an
-unrelated project.
+If you already use uv or pipx: `uv tool install git+https://github.com/GreenKeewi/sn00p` or
+`pipx install git+https://github.com/GreenKeewi/sn00p`.
 
 Open a new terminal afterwards. The OSINT tools themselves are installed the first time a
-fact needs them (trawl asks first), each in its own folder, so they never touch the rest of
-your system. `trawl tools install all` installs them up front.
+fact needs them (sn00p asks first), each in its own folder, so they never touch the rest of
+your system. `sn00p tools install all` installs them up front.
 
 ## Quick start
 
 ```sh
-trawl                       # open the workspace (terminal UI)
-trawl tui --web             # the same workspace in your browser (this computer only)
-trawl torvalds              # one-off: run everything that fits, write a report
-trawl links j@example.com   # just the OSINT Framework sites for a value
-trawl tools list            # installed tools, versions, licenses
-trawl credits               # who made everything trawl uses
+sn00p                       # open the workspace (terminal UI)
+sn00p tui --web             # the same workspace in your browser (this computer only)
+sn00p torvalds              # one-off: run everything that fits, write a report
+sn00p links j@example.com   # just the OSINT Framework sites for a value
+sn00p tools list            # installed tools, versions, licenses
+sn00p credits               # who made everything sn00p uses
 ```
 
 In the workspace: `a` adds a fact, `y` / `n` mark a finding as them / not them, `u` undoes,
 `f` changes the filter, `o` opens a link, `t` turns Active mode on or off, `esc` goes back.
 
-Each subject is a folder (in `Documents/trawl` by default, change it with
-`trawl config set cases_dir <folder>`). It holds `subject.json`, the raw output of every tool
+Each subject is a folder (in `Documents/sn00p` by default, change it with
+`sn00p config set cases_dir <folder>`). It holds `subject.json`, the raw output of every tool
 run, and `report.html`, `report.md` and `report.json`, which update as you work.
 
 ## Is it the right person?
 
-trawl can't tell you that for certain, and it never claims to. A shared username proves
+sn00p can't tell you that for certain, and it never claims to. A shared username proves
 nothing. Instead, each finding is checked against your *other* facts and shows why:
 
 - **●●● strong**: for example, the profile shows the name and city you entered, or one of
@@ -78,7 +76,7 @@ Subdomains, IP addresses, lookalike domains and search links are kept apart as
 
 ## Passive and active
 
-By default trawl only runs checks that don't touch the target's own systems. Some tools have
+By default sn00p only runs checks that don't touch the target's own systems. Some tools have
 extra modes (theHarvester's DNS brute force, Holehe's password-recovery checks, dnstwist's
 banner grabs) that contact the target directly, and the target may notice. Those run only when
 you turn **Active mode** on for a subject (`t`, with a confirmation) or pass `--active` to a
@@ -87,36 +85,36 @@ one-off run.
 ## Proxy and Tor
 
 ```sh
-trawl config set proxy socks5://127.0.0.1:9050   # Tor, or any http/https/socks5 proxy
-trawl --proxy http://127.0.0.1:8080 torvalds     # just this run
+sn00p config set proxy socks5://127.0.0.1:9050   # Tor, or any http/https/socks5 proxy
+sn00p --proxy http://127.0.0.1:8080 torvalds     # just this run
 ```
 
-trawl fails closed: while a proxy is set, a tool that can't send all of its traffic through it
-is **skipped**, never run from your own connection. `trawl tools list` shows how each tool
+sn00p fails closed: while a proxy is set, a tool that can't send all of its traffic through it
+is **skipped**, never run from your own connection. `sn00p tools list` shows how each tool
 handles proxies.
 
 ## API keys
 
 Some tools do more with API keys. They're stored in your system's credential store, never in
-files or reports: `trawl config set <name>_key <value>`. Nothing that costs money runs
+files or reports: `sn00p config set <name>_key <value>`. Nothing that costs money runs
 without a key you set.
 
 ## Use it responsibly
 
 OSINT tools can find a lot about real people. Laws on collecting and using personal data vary
-by country, and you're responsible for how you use what trawl finds. Treat every result as a
+by country, and you're responsible for how you use what sn00p finds. Treat every result as a
 lead to verify, not a fact, and don't use it to harass, stalk or expose anyone.
 
-trawl doesn't include tools that download or redistribute leaked credential dumps.
+sn00p doesn't include tools that download or redistribute leaked credential dumps.
 
 ## Credits
 
-trawl is glue. The real work is done by these projects and their authors.
+sn00p is glue. The real work is done by these projects and their authors.
 
-### Tools trawl runs
+### Tools sn00p runs
 
 Each tool is downloaded from its official source at a pinned, tested version, and run as a
-separate program. Its code is never copied into trawl, and each keeps its own license.
+separate program. Its code is never copied into sn00p, and each keeps its own license.
 
 | Tool | Author | License | Version | Takes | Maintained | Proxy | Platforms |
 |---|---|---|---|---|---|---|---|
@@ -135,14 +133,14 @@ variables) or `none` (skipped while a proxy is set).
 ### The site catalogue
 
 The list of sites in the Links tab and in reports comes from the
-[OSINT Framework](https://github.com/lockfale/OSINT-Framework) by lockfale (MIT). trawl
+[OSINT Framework](https://github.com/lockfale/OSINT-Framework) by lockfale (MIT). sn00p
 bundles a copy for offline use and refreshes it from upstream weekly.
 
 ### Sites
 
-trawl also links sites that accept a search directly in their address (for example
+sn00p also links sites that accept a search directly in their address (for example
 `https://github.com/<username>`). Each belongs to its operator, and their terms apply.
-`trawl credits` lists every one.
+`sn00p credits` lists every one.
 
 ### Built with
 
@@ -155,5 +153,5 @@ trawl also links sites that accept a search directly in their address (for examp
 
 ## License
 
-trawl's own code is licensed under the Apache License 2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). The tools it runs keep their own
+sn00p's own code is licensed under the Apache License 2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). The tools it runs keep their own
 licenses, listed above.

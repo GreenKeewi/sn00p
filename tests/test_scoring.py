@@ -2,8 +2,8 @@ from datetime import datetime, timezone
 
 import pytest
 
-from trawl.models import Fact, Finding, Subject
-from trawl.scoring import score_finding
+from sn00p.models import Fact, Finding, Subject
+from sn00p.scoring import score_finding
 
 NOW = datetime(2026, 12, 9, tzinfo=timezone.utc)
 

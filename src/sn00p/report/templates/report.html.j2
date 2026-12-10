@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sn00p subject report</title>
+<style>
+body { max-width: 70rem; margin: 2rem auto; padding: 0 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+h1, h2 { line-height: 1.2; }
+p, li, td { overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .5rem; text-align: left; vertical-align: top; border-bottom: 1px solid #ccc; }
+</style>
+</head>
+<body>
+<main>
+<h1>{{ subject.label }}</h1>
+<p>Created {{ subject.created_at.isoformat() }}</p>
+{% if subject.facts %}
+<h2>Facts</h2>
+<ul>
+{% for fact in subject.facts %}
+<li>{{ fact.kind }} · {{ fact.value }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if findings %}
+<h2>Findings</h2>
+<ul>
+{% for finding in findings %}
+<li>{{ finding.kind }} · {% if finding.url | web_url %}<a href="{{ finding.url }}">{{ finding.value }}</a>{% else %}{{ finding.value }}{% endif %}
+· {{ finding.verdict }} · {{ finding.level }}{% if finding.reasons %} · {{ finding.reasons | join(", ") }}{% endif %}
+· {{ finding.sources | join(", ") }} · Confidence {{ finding.confidence }}
+{% if finding.raw_ref %} · Raw output {{ finding.raw_ref }}{% endif %}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if infrastructure %}
+<h2>Infrastructure</h2>
+{% for kind, items in infrastructure.items() %}
+<h3>{{ items | length }} {{ infrastructure_labels.get(kind, kind) }}</h3>
+<ul>
+{% for item in items[:infrastructure_shown] %}
+<li>{% if item.url | web_url %}<a href="{{ item.url }}">{{ item.value }}</a>{% else %}{{ item.value }}{% endif %} · {{ item.sources | join(", ") }}</li>
+{% endfor %}
+</ul>
+{% if items | length > infrastructure_shown %}<p>Showing {{ infrastructure_shown }} of {{ items | length }}. The full list is in report.json.</p>{% endif %}
+{% endfor %}
+{% endif %}
+{% if subject.runs %}
+<h2>Run history</h2>
+{% for run in subject.runs %}
+<p>Started {{ run.started_at.isoformat() }}
+{% if run.finished_at %} · Finished {{ run.finished_at.isoformat() }}{% endif %}
+{% if run.interrupted %} · Interrupted{% endif %}
+{% if run.proxy_used %} · Proxy used{% endif %}</p>
+{% if run.statuses %}
+<ul>
+{% for status in run.statuses %}
+<li>{{ status.tool }} · {{ status.state }} · {{ status.message }} ({{ status.duration_s }} s)</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% endfor %}
+{% endif %}
+{% if links %}
+<h2>Launcher links</h2>
+<ul>
+{% for link in links %}
+<li>{% if link.url | web_url %}<a href="{{ link.url }}">{{ link.name }}</a>{% else %}{{ link.name }}{% endif %}
+{% if link.category_path %} · {{ link.category_path | join(" / ") }}{% endif %}
+{% if link.paste_hint %} · {{ link.paste_hint }}{% endif %}</li>
+{% endfor %}
+</ul>
+{% endif %}
+<h2>Credits</h2>
+<table>
+<thead><tr><th scope="col">Name</th><th scope="col">Author</th><th scope="col">License</th></tr></thead>
+<tbody>
+{% for credit in credits %}
+<tr><td>{% if credit.url | web_url %}<a href="{{ credit.url }}">{{ credit.name }}</a>{% else %}{{ credit.name }}{% endif %}</td><td>{{ credit.author }}</td><td>{{ credit.license }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</main>
+</body>
+</html>

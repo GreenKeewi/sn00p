@@ -16,11 +16,11 @@ import httpx
 from packaging.requirements import Requirement
 from packaging.version import InvalidVersion, Version
 
-from trawl.catalogue.framework import FRAMEWORK_URL, _decode
-from trawl.paths import atomic_write
-from trawl.tools.manifest import PythonInstall, ToolManifest, load_manifests
+from sn00p.catalogue.framework import FRAMEWORK_URL, _decode
+from sn00p.paths import atomic_write
+from sn00p.tools.manifest import PythonInstall, ToolManifest, load_manifests
 
-SNAPSHOT = Path(__file__).resolve().parents[1] / "src/trawl/catalogue/data/arf.snapshot.json"
+SNAPSHOT = Path(__file__).resolve().parents[1] / "src/sn00p/catalogue/data/arf.snapshot.json"
 ISSUE_TITLE = "Upstream tool drift"
 
 

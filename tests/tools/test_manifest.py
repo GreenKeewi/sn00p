@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from trawl.tools.manifest import BinaryInstall, ManifestError, PythonInstall, load_manifests
+from sn00p.tools.manifest import BinaryInstall, ManifestError, PythonInstall, load_manifests
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "manifests"
 

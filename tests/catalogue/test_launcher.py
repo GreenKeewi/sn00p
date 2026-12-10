@@ -1,9 +1,9 @@
 from dataclasses import replace
 
-from trawl.catalogue.framework import FrameworkEntry
-from trawl.catalogue.launcher import LinkFilters, links_for
-from trawl.catalogue.overlay import OverlayEntry
-from trawl.detect import detect
+from sn00p.catalogue.framework import FrameworkEntry
+from sn00p.catalogue.launcher import LinkFilters, links_for
+from sn00p.catalogue.overlay import OverlayEntry
+from sn00p.detect import detect
 
 GITHUB = FrameworkEntry(
     name="GitHub",

@@ -3,15 +3,15 @@ from pathlib import Path
 
 import pytest
 
-from trawl.models import Target, finding_id
-from trawl.tools.manifest import load_manifests
+from sn00p.models import Target, finding_id
+from sn00p.tools.manifest import load_manifests
 
 FIXTURE = Path(__file__).parents[2] / "fixtures" / "maigret" / "report_torvalds_ndjson.json"
 REPORT = "report_torvalds_ndjson.json"
 
 
 def _parse(tmp_path, data, name=REPORT):
-    from trawl.tools.parsers import ParseContext, parse
+    from sn00p.tools.parsers import ParseContext, parse
 
     if data is not None:
         (tmp_path / name).write_bytes(data)
@@ -114,7 +114,7 @@ def test_maigret_malformed_output_surfaces_parser_error(tmp_path):
 
 def test_maigret_manifest_valid():
     manifest = load_manifests()["maigret"]
-    from trawl.tools.parsers import REGISTRY
+    from sn00p.tools.parsers import REGISTRY
 
     assert manifest.parser in REGISTRY
     assert manifest.author == "Soxoj"

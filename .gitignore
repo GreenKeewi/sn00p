@@ -1,6 +1,6 @@
 /.venv/
 /dist/
-/trawl-cases/
+/sn00p-cases/
 __pycache__/
 .pytest_cache/
 *.py[cod]

@@ -9,10 +9,10 @@ from types import SimpleNamespace
 import psutil
 import pytest
 
-from trawl.models import Finding, Target, ToolStatus
-from trawl.proxy import ProxySettings
-from trawl.tools import runner
-from trawl.tools.manifest import load_manifests
+from sn00p.models import Finding, Target, ToolStatus
+from sn00p.proxy import ProxySettings
+from sn00p.tools import runner
+from sn00p.tools.manifest import load_manifests
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 SCRIPTS = FIXTURES / "fake_tools"
@@ -20,7 +20,7 @@ SCRIPTS = FIXTURES / "fake_tools"
 
 @pytest.fixture
 def manifest(tmp_path, monkeypatch):
-    monkeypatch.setenv("TRAWL_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("SN00P_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(runner, "executable_for", lambda _: Path(sys.executable))
     monkeypatch.setattr(runner, "is_installed", lambda _: True)
     manifest_dir = tmp_path / "manifests"
@@ -78,7 +78,7 @@ def test_plan_skips_uninstalled_with_hint(manifest, options, monkeypatch):
     planned, statuses = _plan(manifest, options)
 
     assert not planned
-    assert statuses == [ToolStatus("fake", "skipped", "not installed: run trawl tools install fake", 0)]
+    assert statuses == [ToolStatus("fake", "skipped", "not installed: run sn00p tools install fake", 0)]
 
 
 def test_plan_proxy_fail_closed(manifest, options):
@@ -258,7 +258,7 @@ def test_flood_output_capped(manifest, options):
     assert "truncated" in handle.statuses[0].message
     for filename in ("stdout.txt", "stderr.txt"):
         payload = (options.out_dir / "raw/fake" / filename).read_bytes()
-        marker = "\n…[truncated by trawl]\n".encode()
+        marker = "\n…[truncated by sn00p]\n".encode()
         assert len(payload) == 20 * 1024 * 1024 + len(marker)
         assert payload.endswith(marker)
 
@@ -279,7 +279,7 @@ def test_manifest_success_exit_codes(manifest, options):
 
 
 def _fake_parser(monkeypatch, parse):
-    monkeypatch.setitem(sys.modules, "trawl.tools.parsers", SimpleNamespace(
+    monkeypatch.setitem(sys.modules, "sn00p.tools.parsers", SimpleNamespace(
         REGISTRY={"sample_parser": parse},
         ParseContext=lambda **kwargs: SimpleNamespace(**kwargs), parse=parse,
     ))
@@ -352,13 +352,13 @@ def test_cancel_marks_interrupted_and_kills(manifest, options, process_guard):
 
 
 def test_tools_cannot_pip_install_into_a_global_python(tmp_path, monkeypatch):
-    from trawl.tools import runner as runner_module
-    from trawl.tools.manifest import load_manifests as load
+    from sn00p.tools import runner as runner_module
+    from sn00p.tools.manifest import load_manifests as load
     manifest = load()["holehe"]
     monkeypatch.setattr(runner_module, "is_installed", lambda m: True)
     monkeypatch.setattr(runner_module, "executable_for", lambda m: tmp_path / "holehe")
-    from trawl.models import Target
-    from trawl.proxy import ProxySettings
+    from sn00p.models import Target
+    from sn00p.proxy import ProxySettings
     opts = runner_module.RunOptions(False, None, set(), ProxySettings(None), 1, tmp_path)
     planned, _ = runner_module.plan_run(Target("email", "a@b.co", "a@b.co"), {"holehe": manifest}, opts)
     assert planned[0].env["PIP_REQUIRE_VIRTUALENV"] == "1"

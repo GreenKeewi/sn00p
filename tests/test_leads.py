@@ -1,8 +1,8 @@
 from datetime import datetime, timezone
 
-from trawl.leads import Lead, leads_for
-from trawl.models import Fact, Finding, Subject
-from trawl.store import add_lead, create_subject, load_subject, update_subject
+from sn00p.leads import Lead, leads_for
+from sn00p.models import Fact, Finding, Subject
+from sn00p.store import add_lead, create_subject, load_subject, update_subject
 
 NOW = datetime(2026, 12, 9, tzinfo=timezone.utc)
 

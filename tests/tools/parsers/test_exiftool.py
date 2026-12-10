@@ -2,14 +2,14 @@ from pathlib import Path
 
 import pytest
 
-from trawl.models import Target, finding_id
-from trawl.tools.manifest import load_manifests
+from sn00p.models import Target, finding_id
+from sn00p.tools.manifest import load_manifests
 
 FIXTURE = Path(__file__).parents[2] / "fixtures" / "exiftool" / "stdout.json"
 
 
 def _parse_stdout(tmp_path, output):
-    from trawl.tools.parsers import ParseContext, parse
+    from sn00p.tools.parsers import ParseContext, parse
 
     stdout = tmp_path / "stdout.txt"
     if output is not None:
@@ -65,7 +65,7 @@ def test_exiftool_malformed_output_surfaces_parser_error(tmp_path):
 
 def test_exiftool_manifest_valid():
     manifest = load_manifests()["exiftool"]
-    from trawl.tools.parsers import REGISTRY
+    from sn00p.tools.parsers import REGISTRY
 
     assert manifest.parser in REGISTRY
     assert manifest.author == "Phil Harvey"

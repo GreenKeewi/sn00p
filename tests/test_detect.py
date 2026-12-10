@@ -1,7 +1,7 @@
 import pytest
 
-from trawl import detect as detection
-from trawl.detect import detect
+from sn00p import detect as detection
+from sn00p.detect import detect
 
 
 @pytest.mark.parametrize(

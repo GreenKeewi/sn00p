@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from trawl.proxy import ProxySettings, apply_proxy, parse_proxy
-from trawl.tools.manifest import load_manifests
+from sn00p.proxy import ProxySettings, apply_proxy, parse_proxy
+from sn00p.tools.manifest import load_manifests
 
 PROXY = "socks5h://127.0.0.1:9050"
 
