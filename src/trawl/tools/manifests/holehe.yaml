@@ -1,0 +1,52 @@
+# Holehe 1.61 by megadose (Palenath), GPL-3.0: https://github.com/megadose/holehe
+# The PyPI 1.61 sdist (2022-07-21) is pinned because git master crashes on import (issue #278).
+# Upstream has had no commits since 2024-09-10, so it is marked unmaintained.
+#
+# Opsec: semi-active. Modules probe register/login endpoints of third-party sites with the email.
+# The passive default always passes -NP. holehe/core.py get_functions() then drops the modules
+# whose function name contains adobe, mail_ru, odnoklassniki or samsung. Those are the only
+# four modules with method = "password recovery", and no other 1.61 module requests a
+# forgot/recover/reset URL. The active mode drops -NP and runs all modules, including the four.
+#
+# Output: -C writes holehe_<timestamp>_<email>_results.csv into the CWD, which is the raw dir,
+# and then calls exit("All results have been exported ..."). That makes the exit code 1 on success.
+# The CSV holds every module (--only-used affects stdout only). The parser falls back to the
+# "[+] domain" stdout lines when the CSV export crashes (issue #330).
+#
+# Proxy: there is no flag. Every request, including check_update()'s PyPI request at start,
+# goes through httpx with its default trust_env=True. httpx.get() and httpx.AsyncClient(timeout=...)
+# in core.py read HTTP_PROXY, HTTPS_PROXY and ALL_PROXY through urllib's getproxies().
+# Holehe does not install socksio, so a socks5/socks5h proxy makes httpx raise ImportError
+# at start. The run then fails before any request is sent. It never falls back to a direct connection.
+#
+# The value comes after "--" so an email that starts with "-" can't be read as a flag. Each mode
+# puts its flags before the "--".
+name: holehe
+author: megadose
+license: GPL-3.0
+repo: https://github.com/megadose/holehe
+description: Check which sites have an account registered to an email address.
+version: "1.61"
+maintained: false
+install:
+  kind: python
+  package: holehe
+  python: "3.12"
+  entrypoint: holehe
+command: ["{exe}", "--only-used", "--no-color", "--no-clear", "-C", "-T", "10"]
+modes:
+  - name: default
+    opsec: passive
+    args: ["-NP", "--", "{value}"]
+    target_kinds: [email]
+  - name: active
+    opsec: active
+    args: ["--", "{value}"]
+    target_kinds: [email]
+output: file_csv
+output_file: holehe_*_results.csv
+parser: holehe
+timeout_s: 180
+platforms: [windows, macos, linux]
+proxy: env
+success_exit_codes: [0, 1]
