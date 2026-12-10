@@ -568,10 +568,21 @@ class SubjectScreen(Screen):
 
     @work(group="runs")
     async def run_fact(self, fact: Fact) -> None:
+        events: list[ToolEvent] = []
+
+        def relay(event: ToolEvent) -> None:
+            events.append(event)
+            self.on_tool_event(event)
+
         self.notify(f"Checking {fact_label(fact)}…", timeout=3)
-        await self.backend.run_fact(self.folder, fact.id, self.on_tool_event)
+        await self.backend.run_fact(self.folder, fact.id, relay)
         before = len(self.subject.findings)
         self.reload()
+        if not events:
+            self.notify(
+                f"No tools take a {fact.kind}. trawl uses it to check matches, and the Links tab has sites to search."
+            )
+            return
         new = len(self.subject.findings) - before
         self.notify(f"Done with {fact_label(fact)}: {new} new finding{'s' if new != 1 else ''}.")
 
