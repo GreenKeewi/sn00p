@@ -1,0 +1,41 @@
+# ExifTool 13.67 by Phil Harvey. META.json and the upstream README use Perl's terms.
+# Read-only local mode; the upstream command has no proxy or API-key option.
+# Windows x64 ships bundled Perl. Keep exiftool_files beside the renamed executable.
+# Linux and macOS use the portable upstream tarball and require system Perl.
+# Release and SHA-256: https://exiftool.org/checksums-13.67.txt
+name: exiftool
+author: Phil Harvey
+license: Artistic-1.0-Perl OR GPL-1.0-or-later
+repo: https://github.com/exiftool/exiftool
+description: Read metadata from a local file.
+version: "13.67"
+maintained: true
+install:
+  kind: binary
+  assets:
+    windows-x86_64:
+      url: https://downloads.sourceforge.net/project/exiftool/exiftool-13.67_64.zip
+      sha256: 659efe69bd57751854193c1a05d40f09489db82d9b8157ae95754a0c2ff0d182
+      archive: zip
+      exe_path: exiftool-13.67_64/exiftool(-k).exe
+      rename:
+        exiftool-13.67_64/exiftool(-k).exe: exiftool.exe
+    macos-x86_64: &perl
+      url: https://downloads.sourceforge.net/project/exiftool/Image-ExifTool-13.67.tar.gz
+      sha256: ba74e26326d4db376c06a3496db4f53bf28d99e17c8209bcc10c1431d5901437
+      archive: tar.gz
+      exe_path: Image-ExifTool-13.67/exiftool
+    macos-arm64: *perl
+    linux-x86_64: *perl
+    linux-arm64: *perl
+command: ["{exe}", "-config", "", "-json", "-G", "-n", "-charset", "filename=utf8", "--", "{value}"]
+modes:
+  - name: default
+    opsec: passive
+    args: []
+    target_kinds: [file]
+output: stdout_json
+parser: exiftool
+timeout_s: 30
+platforms: [windows, macos, linux]
+proxy: none

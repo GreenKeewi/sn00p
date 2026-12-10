@@ -1,0 +1,14 @@
+[{
+  "SourceFile": "p4 sample.png",
+  "ExifTool:ExifToolVersion": 13.67,
+  "File:FileType": "PNG",
+  "EXIF:Software": "Trawl Fixture Generator",
+  "EXIF:Artist": "Trawl Fixture Artist",
+  "EXIF:GPSLatitudeRef": "N",
+  "EXIF:GPSLatitude": 43.5,
+  "EXIF:GPSLongitudeRef": "W",
+  "EXIF:GPSLongitude": 79.25,
+  "Composite:GPSLatitude": 43.5,
+  "Composite:GPSLongitude": -79.25,
+  "Composite:GPSPosition": "43.5 -79.25"
+}]
