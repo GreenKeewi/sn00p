@@ -2,6 +2,31 @@
 
 Created {{ subject.created_at.isoformat() }}
 
+{% macro profile_items(items) %}
+{% for item in items %}
+- {% if not item.url or item.url != item.value %}{{ item.value | md }}{% if item.url %} · {% endif %}{% endif %}{% if item.url %}<{{ item.url }}>{% endif %} · {% for source in item.sources %}{% if source.url %}<{{ source.url }}>{% else %}{{ source.label | md }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{{ "\n" }}
+{% endfor %}
+{% endmacro %}
+## Profile
+
+{% for section, items in profile.sections.items() %}
+### {{ profile_sections[section] }}
+
+{{ profile_items(items) }}
+{% else %}
+{{ profile_empty }}
+
+{% endfor %}
+{% if profile.to_check %}
+### To check
+
+{% for section, items in profile.to_check.items() %}
+#### Different {{ profile_sections[section] | lower }}
+
+{{ profile_items(items) }}
+{% endfor %}
+{% endif %}
+
 {% if subject.facts %}
 ## Facts
 

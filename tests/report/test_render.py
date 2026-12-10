@@ -120,6 +120,25 @@ def test_markdown_does_not_embed_malformed_link(tmp_path):
     assert "<https://example.com/>broken>" not in markdown
 
 
+def test_reports_put_profile_first_and_link_confirmed_sources(tmp_path):
+    subject = _subject()
+    url = "https://example.org/jordan"
+    photo = "https://example.org/avatar.png"
+    finding = Finding("account", url, url, 1, ["maigret"], None, attributes={"site": ["Example"], "image": [photo]})
+    subject.findings = [finding]
+    subject.verdicts = {finding.id: "confirmed"}
+    paths = write_subject_report(subject, tmp_path, {"html", "md", "json"})
+    html = paths["html"].read_text(encoding="utf-8")
+    md = paths["md"].read_text(encoding="utf-8")
+    assert html.index("<h2>Profile</h2>") < html.index("<h2>Findings</h2>")
+    assert md.index("## Profile") < md.index("## Findings")
+    assert f'href="{photo}"' in html and f"<{photo}>" in md
+    profile = json.loads(paths["json"].read_text(encoding="utf-8"))["profile"]
+    assert profile["sections"]["websites"][0] == {
+        "value": "Example", "url": url, "sources": [{"label": url, "url": url}],
+    }
+
+
 def test_report_omits_rejected_and_orders_confirmed_first(tmp_path):
     subject = _subject()
     pending = subject.findings[0]

@@ -15,6 +15,7 @@ from sn00p.catalogue.overlay import OverlayEntry, load_overlay
 from sn00p.findings import INFRASTRUCTURE_LABELS, is_infrastructure
 from sn00p.store import _finding_dict
 from sn00p.models import Credit, LauncherLink, Subject, Target
+from sn00p.profile import PROFILE_EMPTY, PROFILE_SECTIONS, build_profile
 from sn00p.scoring import _LEVEL_ORDER, score_finding
 from sn00p.tools.manifest import ToolManifest, load_manifests
 
@@ -156,6 +157,7 @@ def write_subject_report(subject: Subject, dir: Path, formats: set[str]) -> dict
             findings.append(dict(_finding_dict(finding), **asdict(match), verdict=verdict))
     findings.sort(key=lambda finding: (finding["verdict"] != "confirmed", _LEVEL_ORDER[finding["level"]]))
 
+    profile = build_profile(subject)
     dir.mkdir(parents=True, exist_ok=True)
     paths = {}
     for format in ("json", "html", "md"):
@@ -164,6 +166,7 @@ def write_subject_report(subject: Subject, dir: Path, formats: set[str]) -> dict
         path = dir / f"report.{format}"
         if format == "json":
             payload = asdict(replace(subject, findings=[]))  # findings are added below, already as dicts
+            payload["profile"] = asdict(profile)
             payload["findings"] = findings
             payload["infrastructure"] = infrastructure
             payload["verdicts"] = {finding["id"]: finding["verdict"] for finding in findings}
@@ -174,6 +177,7 @@ def write_subject_report(subject: Subject, dir: Path, formats: set[str]) -> dict
         else:
             content = _ENV.get_template(f"report.{format}.j2").render(
                 subject=subject, findings=findings, links=links, credits=credits,
+                profile=profile, profile_sections=PROFILE_SECTIONS, profile_empty=PROFILE_EMPTY,
                 infrastructure=infrastructure, infrastructure_labels=INFRASTRUCTURE_LABELS,
                 infrastructure_shown=INFRASTRUCTURE_SHOWN,
             )
