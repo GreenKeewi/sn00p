@@ -71,7 +71,7 @@ def build_profile(subject: Subject) -> Profile:
             key = url.rstrip("/")
             value = (site.strip() or urlsplit(url).hostname) if section == "websites" else url
         if section == "dates":
-            value = f"{value} · {kind}"
+            value = f"{value.split('T', 1)[0]} · {kind}"
             key = value
         item = items[section].setdefault(key, ProfileItem(value, url))
         if source not in item.sources:
@@ -79,13 +79,14 @@ def build_profile(subject: Subject) -> Profile:
 
     for fact in subject.facts:
         if fact.source == "user":
-            add(fact.kind, fact.value, ProfileSource("fact you added"))
+            add(fact.kind, fact.value, ProfileSource("you"))
 
     for finding in subject.findings:
         if subject.verdicts.get(finding.id) != "confirmed":
             continue
         url = finding.url if is_web_url(finding.url) else None
-        source = ProfileSource(url or f"{finding.kind} · {finding.value}", url)
+        host = (urlsplit(url).hostname or "").removeprefix("www.") if url else ""
+        source = ProfileSource(host or f"{finding.kind} · {finding.value}", url)
         site = next(iter(finding.attributes.get("site", [])), "")
         value = url if url and _FIELDS.get(finding.kind) == "websites" else finding.value
         add(finding.kind, value, source, site)

@@ -383,7 +383,7 @@ async def test_arrows_cross_pane_edges_and_tab_still_works(jordan, size):
         tabs = screen.query_one(TabbedContent)
         tab_bar = tabs.query_one(Tabs)
         facts = screen.query_one("#facts", DataTable)
-        assert tabs.active == "tab-profile"
+        assert tabs.active == "tab-findings"
         assert screen.focused is facts
         await pilot.press("down")
         assert facts.cursor_row == 1 and screen.focused is facts
@@ -396,6 +396,8 @@ async def test_arrows_cross_pane_edges_and_tab_still_works(jordan, size):
         await pilot.press("left", "down", "down", "down")
         assert screen.focused is tab_bar
         await pilot.press("right", "right", "left")
+        assert tabs.active == "tab-profile"
+        await pilot.press("left")
         assert tabs.active == "tab-findings"
         assert tabs.get_tab("tab-findings").styles.color == Color.parse(app.get_css_variables()["accent"])
         await pilot.press("down")
@@ -431,7 +433,7 @@ async def test_tools_render_semantic_theme_styles(jordan):
     backend, folder = jordan
     app = Sn00pApp(backend=backend, subject_dir=folder)
     states = [
-        ("running", "", "… running", "accent"),
+        ("running", "", "… running", "primary"),
         ("ok", "", "✓ done", "success"),
         ("partial", "", "◐ partial", "warning"),
         ("failed", "", "✗ failed", "error"),
@@ -544,9 +546,9 @@ async def test_profile_reacts_to_verdict_keys_and_has_exact_empty_copy(jordan, m
     async with app.run_test(size=(46, 32)) as pilot:
         screen = app.screen
         assert PROFILE_EMPTY in str(screen.query_one("#profile-empty", Static).render())
-        await pilot.press("down", "right", "down", "y", "up", "left", "down")
+        await pilot.press("down", "down", "y", "up", "right", "down")
         assert screen.focused.id == "profile"
-        assert ["Names", "Jordan Lee", "https://github.com/jlee_dev"] in rows(app, "profile")
+        assert ["Names", "Jordan Lee", "github.com"] in rows(app, "profile")
         photos = account("https://photos.example/jordan", [], image=["https://photos.example/j.png"])
         subject.findings.append(photos)
         subject.verdicts[photos.id] = "confirmed"
@@ -614,7 +616,7 @@ async def test_subject_refresh_picks_up_external_changes(jordan):
     (folder / "subject.json").touch()
     app = Sn00pApp(backend=backend, subject_dir=folder)
     async with app.run_test() as pilot:
-        await pilot.press("down", "down", "down", "down", "right", "down", "down")
+        await pilot.press("down", "down", "down", "down", "down", "down")
         screen = app.screen
         selected = screen.cursor_key("findings")
         assert selected == finding_id("account", "https://reddit.com/user/jlee_dev")

@@ -24,7 +24,7 @@ def test_profile_uses_user_facts_and_only_confirmed_findings():
     assert list(profile.sections) == ["names", "usernames", "emails", "phones", "locations", "websites", "photos", "dates"]
     assert [item.value for item in profile.sections["emails"]] == ["jordan@example.com"]
     assert [item.value for item in profile.sections["names"]] == ["Jordan Lee", "Jordan Li"]
-    assert profile.sections["names"][0].sources == [ProfileSource("fact you added"), ProfileSource(url, url)]
+    assert profile.sections["names"][0].sources == [ProfileSource("you"), ProfileSource("example.com", url)]
     assert [(item.value, item.url) for item in profile.sections["websites"]] == [("Example", url)]
     assert profile.sections["photos"][0].url == "https://example.com/p.png"
     assert [item.value for item in profile.sections["dates"]] == ["2018-06 · joined", "2020-04-03 · created"]

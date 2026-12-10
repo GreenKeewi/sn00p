@@ -301,9 +301,6 @@ class SubjectScreen(Screen):
                 yield DataTable(id="tools", cursor_type="row")
                 yield Static("Tools run here when you add a fact.", id="tools-empty", classes="empty")
         with TabbedContent(id="tabs"):
-            with TabPane("Profile", id="tab-profile"):
-                yield DataTable(id="profile", cursor_type="cell")
-                yield Static(Text(PROFILE_EMPTY), id="profile-empty", classes="empty")
             with TabPane("Findings", id="tab-findings"):
                 yield Static("", id="filter-line", classes="muted")
                 yield DataTable(id="findings", cursor_type="row")
@@ -312,6 +309,9 @@ class SubjectScreen(Screen):
                     id="findings-empty", classes="empty",
                 )
                 yield Static("", id="detail")
+            with TabPane("Profile", id="tab-profile"):
+                yield DataTable(id="profile", cursor_type="row")
+                yield Static(Text(PROFILE_EMPTY), id="profile-empty", classes="empty")
             with TabPane("Leads", id="tab-leads"):
                 yield Static(
                     "Found on profiles. Nothing runs until you press Enter to add one as a fact.", classes="muted",
@@ -337,7 +337,7 @@ class SubjectScreen(Screen):
         tools.add_column("For", key="for")
         tools.add_column("State", key="state")
         tools.add_column("Note", key="note")
-        self.query_one("#profile", DataTable).add_columns("Section", "Confirmed", "From")
+        self.query_one("#profile", DataTable).add_columns("", "Confirmed", "From")
         self.query_one("#findings", DataTable).add_columns("Match", "Finding", "Why", "Verdict")
         self.query_one("#leads", DataTable).add_columns("Lead", "Found on", "Match there")
         self.query_one("#links", DataTable).add_columns("For", "Site", "Tags", "Link")
@@ -405,7 +405,7 @@ class SubjectScreen(Screen):
         table.clear()
         profile = build_profile(self.subject)
         self.query_one("#profile-empty").display = not profile.sections
-        self.profile_urls: dict[tuple[int, int], str] = {}
+        self.profile_urls: dict[int, str] = {}
         groups = [(PROFILE_SECTIONS[section], items) for section, items in profile.sections.items()]
         groups.extend(
             (f"To check · {PROFILE_SECTIONS[section].lower()}", items)
@@ -415,21 +415,15 @@ class SubjectScreen(Screen):
             for index, item in enumerate(items):
                 value = Text(item.value)
                 if item.url:
-                    if item.url != item.value:
-                        value.append(" · " + item.url)
                     value.stylize(Style(link=item.url, underline=True))
                     self.profile_urls[table.row_count, 1] = item.url
-                sources = Text("\n").join(
-                    Text(source.label, style=Style(link=source.url, underline=bool(source.url)))
-                    for source in item.sources
-                )
-                for source in item.sources:
-                    if source.url:
-                        self.profile_urls[table.row_count, 2] = source.url
-                        break
-                table.add_row(Text(title if index == 0 else "", style="bold"), value, sources, height=None)
+                sources = Text(", ").join(Text(source.label, style="dim") for source in item.sources)
+                link = item.url or next((source.url for source in item.sources if source.url), None)
+                if link:
+                    self.profile_urls[table.row_count] = link
+                table.add_row(Text(title if index == 0 else "", style="bold"), value, sources)
         if table.row_count:
-            table.move_cursor(row=min(keep.row, table.row_count - 1), column=keep.column)
+            table.move_cursor(row=min(keep.row, table.row_count - 1))
 
     def visible_findings(self) -> list[Finding]:
         verdicts = self.subject.verdicts
@@ -889,8 +883,7 @@ class SubjectScreen(Screen):
             if key is not None:
                 webbrowser.open(self.link_urls[key], new=2)
         elif focus == "profile":
-            cursor = self.query_one("#profile", DataTable).cursor_coordinate
-            url = self.profile_urls.get((cursor.row, cursor.column))
+            url = self.profile_urls.get(self.query_one("#profile", DataTable).cursor_row)
             if url:
                 webbrowser.open(url, new=2)
 

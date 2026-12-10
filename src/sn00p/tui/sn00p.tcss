@@ -43,7 +43,7 @@
     background: $surface;
 }
 
-SubjectScreen .tool-state-running { color: $accent; }
+SubjectScreen .tool-state-running { color: $primary; }
 SubjectScreen .tool-state-done { color: $success; }
 SubjectScreen .tool-state-warning { color: $warning; }
 SubjectScreen .tool-state-failed { color: $error; }

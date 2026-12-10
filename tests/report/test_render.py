@@ -135,7 +135,7 @@ def test_reports_put_profile_first_and_link_confirmed_sources(tmp_path):
     assert f'href="{photo}"' in html and f"<{photo}>" in md
     profile = json.loads(paths["json"].read_text(encoding="utf-8"))["profile"]
     assert profile["sections"]["websites"][0] == {
-        "value": "Example", "url": url, "sources": [{"label": url, "url": url}],
+        "value": "Example", "url": url, "sources": [{"label": "example.org", "url": url}],
     }
 
 
