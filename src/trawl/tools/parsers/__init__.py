@@ -3,7 +3,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from trawl.models import Finding, Target
+from trawl.tools.parsers.dnstwist import parse_dnstwist
 from trawl.tools.parsers.exiftool import parse_exiftool
+from trawl.tools.parsers.subfinder import parse_subfinder
+from trawl.tools.parsers.theharvester import parse_theharvester
 
 
 @dataclass
@@ -23,6 +26,9 @@ class ParseOutcome:
 
 REGISTRY: dict[str, Callable[[ParseContext], list[Finding]]] = {
     "exiftool": parse_exiftool,
+    "theharvester": parse_theharvester,
+    "subfinder": parse_subfinder,
+    "dnstwist": parse_dnstwist,
 }
 
 

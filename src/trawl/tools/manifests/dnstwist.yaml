@@ -1,0 +1,46 @@
+# dnstwist 20250130 (2025-01-30) by Marcin Ulikowski, Apache-2.0. https://github.com/elceef/dnstwist
+# Plain PyPI install: [full] pulls py-tlsh, which ships only an sdist and needs a C compiler on
+# Windows (https://github.com/elceef/dnstwist/blob/20250130/requirements.txt). Without dnspython
+# it resolves through socket.getaddrinfo, so results carry dns_a/dns_aaaa but not dns_mx/dns_ns.
+#
+# Output: --format json prints one JSON array to stdout (nothing at all when no domain matched);
+# the input domain is included with fuzzer "*original".
+#
+# Opsec (dnstwist.py at 20250130):
+#   default  passive: generates permutations and resolves them through the system resolver.
+#            --registered only filters the output. The original domain gets one lookup per
+#            record type, seen at most by its authoritative nameservers (ruling 7).
+#   banners  active: -b sends HTTP HEAD to port 80 and reads the SMTP banner on port 25 of every
+#            resolved domain, the original included.
+#   --lsh and --phash also fetch the original site, but need ppdeep/py-tlsh or selenium + Chrome,
+#   which the plain install lacks, so they are not offered.
+#
+# Proxy: there is no proxy flag; env proxies only reach its HTTP features (issue #205) and DNS,
+# WHOIS, banners and SMTP bypass them -> proxy: none (fail closed).
+name: dnstwist
+author: Marcin Ulikowski
+license: Apache-2.0
+repo: https://github.com/elceef/dnstwist
+description: Find registered lookalike domains of a domain.
+version: "20250130"
+maintained: true
+install:
+  kind: python
+  package: dnstwist
+  python: "3.12"
+  entrypoint: dnstwist
+command: ["{exe}", "--registered", "--format", "json", "{value}"]
+modes:
+  - name: default
+    opsec: passive
+    args: []
+    target_kinds: [domain]
+  - name: banners
+    opsec: active
+    args: ["-b"]
+    target_kinds: [domain]
+output: stdout_json
+parser: dnstwist
+timeout_s: 600
+platforms: [windows, macos, linux]
+proxy: none
