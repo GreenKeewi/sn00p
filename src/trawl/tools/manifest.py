@@ -183,7 +183,6 @@ def _parse(data: dict) -> ToolManifest:
     if type(maintained) is not bool:
         raise ValueError("maintained must be a boolean")
 
-    # TODO(plan Task 10): Validate the parser ID against parsers.REGISTRY once it exists.
     return ToolManifest(
         **identity,
         install=_install(data["install"]),
@@ -203,6 +202,8 @@ def _parse(data: dict) -> ToolManifest:
 
 
 def load_manifests(dir: Path | None = None) -> dict[str, ToolManifest]:
+    from trawl.tools.parsers import REGISTRY
+
     root = dir if dir is not None else files("trawl.tools").joinpath("manifests")
     if dir is None and not root.is_dir():
         return {}
@@ -213,6 +214,8 @@ def load_manifests(dir: Path | None = None) -> dict[str, ToolManifest]:
         location = path if isinstance(path, Path) else str(path)
         try:
             manifest = _parse(yaml.safe_load(path.read_text(encoding="utf-8")))
+            if manifest.parser not in REGISTRY:
+                raise ValueError(f"unknown parser id {manifest.parser!r}")
             if manifest.name in manifests:
                 raise ValueError(f"duplicate tool name {manifest.name!r}")
         except (OSError, yaml.YAMLError, ValueError, KeyError, TypeError, AttributeError) as error:

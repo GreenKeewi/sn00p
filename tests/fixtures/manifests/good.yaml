@@ -19,7 +19,7 @@ modes:
     args: ["--extended"]
     target_kinds: [domain]
 output: stdout_json
-parser: sample_parser
+parser: exiftool
 platforms: [windows, macos, linux]
 proxy: flag
 proxy_flag: ["--proxy", "{proxy}"]
