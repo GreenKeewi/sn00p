@@ -1,0 +1,71 @@
+name: Upstream drift
+
+'on':
+  schedule:
+    - cron: '23 8 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: upstream-drift
+
+permissions:
+  contents: read
+
+jobs:
+  tool-versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e .
+      - name: Check pins and update the drift issue
+        run: python scripts/check_drift.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
+  catalogue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e .
+      - name: Fetch and validate the snapshot
+        run: |
+          python - <<'PY'
+          import httpx
+          from scripts.check_drift import SNAPSHOT, refresh_snapshot
+
+          with httpx.Client(timeout=15.0, follow_redirects=True) as client:
+              changed = refresh_snapshot(SNAPSHOT, client)
+          print('Catalogue snapshot updated.' if changed else 'Catalogue snapshot is current.')
+          PY
+      - name: Open or update the snapshot PR when changed
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: automation/framework-snapshot
+          delete-branch: true
+          commit-message: 'chore: refresh OSINT Framework catalogue snapshot'
+          title: 'Refresh OSINT Framework catalogue snapshot'
+          body: 'Refresh the bundled catalogue from OSINT Framework by lockfale (MIT). https://github.com/lockfale/OSINT-Framework'
+          add-paths: |
+            src/trawl/catalogue/data/arf.snapshot.json
+            src/trawl/catalogue/data/arf.snapshot.date

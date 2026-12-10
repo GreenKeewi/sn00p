@@ -1,0 +1,102 @@
+name: CI
+
+'on':
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+        python: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e ".[dev]"
+      - run: pytest -q
+
+  smoke:
+    needs: test
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    env:
+      TRAWL_HOME: ${{ github.workspace }}/smoke/home
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e .
+      - name: Install pinned tools
+        run: |
+          trawl tools install sherlock
+          trawl tools install subfinder
+      - name: Run passive smoke cases
+        run: |
+          trawl torvalds --only sherlock --format json --yes --out smoke/cases/sherlock
+          trawl example.com --only subfinder --format json --yes --out smoke/cases/subfinder
+      - name: Check both reports
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          for tool in ('sherlock', 'subfinder'):
+              reports = list(Path('smoke/cases', tool).glob('*/report.json'))
+              assert len(reports) == 1, f'{tool}: expected one report, found {reports}'
+              report = json.loads(reports[0].read_text(encoding='utf-8'))
+              statuses = [status for run in report['runs'] for status in run['statuses']
+                          if status['tool'] == tool]
+              assert statuses, f'{tool}: no run status in {reports[0]}'
+              assert all(status['state'] != 'failed' for status in statuses), statuses
+              findings = [finding for finding in report['findings'] if tool in finding['sources']]
+              assert findings, f'{tool}: no findings in {reports[0]}; statuses: {statuses}'
+              print(f'{tool}: {len(findings)} findings')
+          PY
+
+  installers:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      TRAWL_SOURCE: ${{ github.workspace }}
+      TRAWL_INSTALL_NO_SHELL: '1'
+      UV_TOOL_DIR: ${{ github.workspace }}/.installer/tools
+      UV_TOOL_BIN_DIR: ${{ github.workspace }}/.installer/bin
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install trawl on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sh install/install.sh
+          "$UV_TOOL_BIN_DIR/trawl" --version
+      - name: Install trawl on Windows
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          ./install/install.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & (Join-Path $env:UV_TOOL_BIN_DIR 'trawl.exe') --version

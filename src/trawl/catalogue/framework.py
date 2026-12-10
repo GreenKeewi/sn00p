@@ -12,7 +12,6 @@ from trawl.config import Config
 from trawl.paths import atomic_write, cache_dir
 
 FRAMEWORK_URL = "https://raw.githubusercontent.com/lockfale/OSINT-Framework/master/public/arf.json"
-_SNAPSHOT_DATE = "2026-12-09"
 _MAX_CACHE_AGE = timedelta(days=7)
 
 
@@ -111,10 +110,15 @@ def load_framework(refresh: bool = False, client: httpx.Client | None = None) ->
     except (httpx.HTTPError, ValueError, KeyError, TypeError, RecursionError):
         if entries:
             return CatalogueLoad(entries, "cache", fetched_at, "OSINT Framework unavailable; using cached catalogue.")
-        snapshot = files("trawl.catalogue").joinpath("data").joinpath("arf.snapshot.json")
+        data = files("trawl.catalogue").joinpath("data")
+        snapshot = data.joinpath("arf.snapshot.json")
+        try:
+            snapshot_date = data.joinpath("arf.snapshot.date").read_text(encoding="utf-8").strip()
+        except OSError:
+            snapshot_date = "an unknown date"
         return CatalogueLoad(
             _decode(snapshot.read_bytes()), "snapshot", None,
-            f"OSINT Framework unavailable; using offline snapshot from {_SNAPSHOT_DATE}.",
+            f"OSINT Framework unavailable; using offline snapshot from {snapshot_date}.",
         )
 
     updated_at = datetime.now(timezone.utc)
