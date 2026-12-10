@@ -10,9 +10,8 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    env:
-      SN00P_HOME: ${{ runner.temp }}/sn00p-test-home
     steps:
+      - run: echo "SN00P_HOME=$RUNNER_TEMP/sn00p-test-home" >> "$GITHUB_ENV"
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
