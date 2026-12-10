@@ -155,5 +155,5 @@ trawl also links sites that accept a search directly in their address (for examp
 
 ## License
 
-trawl's own code is MIT licensed (see [LICENSE](LICENSE)). The tools it runs keep their own
+trawl's own code is licensed under the Apache License 2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). The tools it runs keep their own
 licenses, listed above.
