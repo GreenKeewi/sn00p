@@ -27,6 +27,7 @@ from sn00p.leads import Lead, leads_for
 from sn00p.models import Fact, Finding, Subject
 from sn00p.profile import PROFILE_EMPTY, PROFILE_SECTIONS, build_profile
 from sn00p.scoring import Match, score_finding
+from sn00p.store import TrashUnavailableError
 from sn00p.tui.backend import FACT_KINDS, Backend, EngineBackend, ToolEvent
 from sn00p.tui.web import WebWorkspace
 
@@ -122,7 +123,7 @@ class ConfirmScreen(ModalScreen[bool]):
 
     def compose(self) -> ComposeResult:
         with Vertical(classes="dialog"):
-            yield Static(self.message)
+            yield Static(self.message, markup=False)
             with Horizontal(classes="dialog-buttons"):
                 yield Button(self.cancel, id="cancel")
                 yield Button(self.confirm, id="confirm", variant="primary")
@@ -210,6 +211,7 @@ def notice_parts(app: App) -> tuple:
 class SubjectListScreen(Screen):
     BINDINGS = [
         Binding("n", "new", "New subject"),
+        Binding("d", "delete", "Delete"),
         Binding("q", "app.quit", "Quit"),
     ]
 
@@ -252,6 +254,35 @@ class SubjectListScreen(Screen):
                 self.app.push_screen(SubjectScreen(folder, ask_first_fact=True))
 
         self.app.push_screen(NewSubjectScreen(), create)
+
+    def action_delete(self) -> None:
+        table = self.query_one("#subjects", DataTable)
+        if not table.row_count:
+            return
+        key = table.coordinate_to_cell_key(Coordinate(table.cursor_row, 0)).row_key
+        folder = Path(key.value)
+        try:
+            subject = self.app.backend.subject_for_deletion(folder)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            self.notify(str(error), severity="error")
+            return
+
+        def delete(confirmed: bool, *, permanent: bool = False) -> None:
+            if not confirmed:
+                return
+            try:
+                method = self.app.backend.delete_subject(folder, permanent=permanent, expected_id=subject.id)
+            except TrashUnavailableError:
+                self.app.push_screen(ConfirmScreen("No trash here. Delete for good?", confirm="Delete for good"),
+                                     lambda confirmed: delete(confirmed, permanent=True))
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                self.notify(str(error), severity="error")
+            else:
+                self.refresh_list()
+                message = f"Moved “{subject.label}” to the trash." if method == "trash" else f"Deleted “{subject.label}”."
+                self.notify(Text(message).markup)
+
+        self.app.push_screen(ConfirmScreen(subject.deletion_prompt(), confirm="Move to trash"), delete)
 
 
 # ---------------------------------------------------------------- one subject

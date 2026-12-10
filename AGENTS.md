@@ -36,6 +36,9 @@ sn00p subject list --json
 sn00p subject show DIR --json
 {"dir":"/cases/jordan-lee","id":"a1b2c3d4","label":"Jordan Lee","active":false,"created_at":"2026-12-10T12:00:00+00:00","schema_version":1,"facts":[],"findings":[],"leads":[],"runs":[]}
 
+sn00p subject delete DIR --yes --json
+{"deleted":"/cases/jordan-lee","method":"trash"}
+
 sn00p subject add-fact DIR name "Jordan Lee" --no-run --json
 {"fact":{"id":"abcd1234","kind":"name","value":"Jordan Lee","source":"user","from_finding":null,"added_at":"2026-12-10T12:01:00+00:00"},"run":null}
 
@@ -64,6 +67,9 @@ sn00p subject report DIR --json
 - Fact kinds include `name`, `username`, `email`, `phone`, `domain`, `url`, `ip`,
   `file`, `company`, `crypto`, `location`, and `vehicle`.
 - `remove-fact` keeps previous findings and runs. It removes the fact from match evidence.
+- `delete` moves a subject folder to the system trash. Delete only when the user asks.
+  Use `--yes` with `--json`. Use `--permanent` only with the user's approval to delete
+  for good if the trash is unavailable. In that case, `method` is `"deleted"`.
 - `verdict` accepts `confirmed`, `rejected`, and `unreviewed`.
 - `add-lead` takes the exact kind and value returned by `leads`. It saves the
   originating finding ID and runs installed tools for the new fact.

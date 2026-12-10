@@ -110,3 +110,9 @@ class Subject:
     runs: list[RunRecord]
     active: bool = False
     schema_version: int = 1
+
+    def deletion_prompt(self) -> str:
+        return (
+            f'Delete "{self.label}"? It has {len(self.facts)} facts, '
+            f"{len(self.findings)} findings and {len(self.runs)} runs. It goes to the trash."
+        )

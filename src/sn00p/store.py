@@ -1,5 +1,6 @@
 import json
 import re
+import shutil
 import unicodedata
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -8,12 +9,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
-from filelock import FileLock
+from filelock import FileLock, Timeout
+from send2trash import send2trash
 
 from sn00p import __version__
+from sn00p.config import Config
 from sn00p.leads import Lead, _lead_target
 from sn00p.models import Fact, Finding, RunRecord, Subject, ToolStatus
-from sn00p.paths import _WINDOWS_RESERVED, atomic_write
+from sn00p.paths import _WINDOWS_RESERVED, atomic_write, default_cases_dir
 from sn00p.scoring import _normalized_value
 
 SUBJECT_FILE = "subject.json"
@@ -21,6 +24,10 @@ _SCHEMA_VERSION = 1
 
 
 class SubjectSchemaError(ValueError):
+    pass
+
+
+class TrashUnavailableError(OSError):
     pass
 
 
@@ -67,18 +74,17 @@ def create_subject(label: str, cases_dir: Path) -> tuple[Subject, Path]:
     directory = cases_dir / slug
     number = 2
     while True:
-        try:
-            directory.mkdir()
-        except FileExistsError:
-            suffix = f"-{number}"
-            directory = cases_dir / (slug[:40 - len(suffix)].rstrip(".-") + suffix)
-            number += 1
-        else:
-            break
-
-    subject = Subject(uuid4().hex[:8], label, datetime.now(timezone.utc), [], [], {}, [])
-    _save_subject(subject, directory / SUBJECT_FILE)
-    return subject, directory
+        with _subject_guard(cases_dir.resolve() / directory.name):
+            try:
+                directory.mkdir()
+            except FileExistsError:
+                suffix = f"-{number}"
+                directory = cases_dir / (slug[:40 - len(suffix)].rstrip(".-") + suffix)
+                number += 1
+            else:
+                subject = Subject(uuid4().hex[:8], label, datetime.now(timezone.utc), [], [], {}, [])
+                _save_subject(subject, directory / SUBJECT_FILE)
+                return subject, directory
 
 
 def _read_subject(path: Path) -> Subject:
@@ -106,13 +112,68 @@ def _read_subject(path: Path) -> Subject:
 
 
 @contextmanager
+def _subject_guard(folder: Path, timeout: float = -1) -> Iterator[None]:
+    # Windows cannot move the folder with its original .lock handle open.
+    # Keep a lock beside the folder so writers stay blocked during the move.
+    with FileLock(folder.parent / f".{folder.name}.lock", timeout=timeout):
+        yield
+
+
+@contextmanager
 def locked_subject(dir: Path) -> Iterator[Subject]:
-    path = dir / SUBJECT_FILE
+    folder = dir.resolve()
+    path = folder / SUBJECT_FILE
     if not path.is_file():
         raise FileNotFoundError(f"No subject at {dir}. Use sn00p subject list to find it.")
-    # On Windows an open subject.json can prevent replacement by another process.
-    with FileLock(dir / ".lock"):
-        yield _read_subject(path)
+    with _subject_guard(folder):
+        if not path.is_file():
+            raise FileNotFoundError(f"No subject at {dir}. Use sn00p subject list to find it.")
+        # On Windows an open subject.json can prevent replacement by another process.
+        with FileLock(folder / ".lock"):
+            yield _read_subject(path)
+
+
+@contextmanager
+def _deletion_guard(folder: Path, cases_dir: Path | None) -> Iterator[Path]:
+    directory = folder.resolve()
+    cases = (cases_dir or Config.load().cases_dir or default_cases_dir()).resolve()
+    if cases not in directory.parents:
+        raise ValueError("Choose a subject folder inside the cases folder.")
+    path = directory / SUBJECT_FILE
+    if not path.is_file() or path.is_symlink():
+        raise FileNotFoundError(f"No subject at {folder}. Use sn00p subject list to find it.")
+    try:
+        with _subject_guard(directory, timeout=0):
+            if not path.is_file() or path.is_symlink():
+                raise FileNotFoundError(f"No subject at {folder}. Use sn00p subject list to find it.")
+            with FileLock(directory / ".lock", timeout=0):
+                for run_lock in directory.glob(".run-*.lock"):
+                    with FileLock(run_lock, timeout=0):
+                        pass
+            yield directory
+    except Timeout as error:
+        raise OSError("This subject is open in another sn00p window. Close it first.") from error
+
+
+def subject_for_deletion(folder: Path, *, cases_dir: Path | None = None) -> Subject:
+    with _deletion_guard(folder, cases_dir) as directory:
+        return _read_subject(directory / SUBJECT_FILE)
+
+
+def delete_subject(
+    folder: Path, *, permanent: bool = False, cases_dir: Path | None = None, expected_id: str | None = None,
+) -> str:
+    with _deletion_guard(folder, cases_dir) as directory:
+        if expected_id is not None and _read_subject(directory / SUBJECT_FILE).id != expected_id:
+            raise ValueError("This subject changed. Select it again.")
+        try:
+            send2trash(directory)
+        except Exception as error:
+            if not permanent:
+                raise TrashUnavailableError("Could not move this subject to the trash.") from error
+            shutil.rmtree(directory)
+            return "deleted"
+        return "trash"
 
 
 def load_subject(dir: Path) -> Subject:
@@ -121,6 +182,7 @@ def load_subject(dir: Path) -> Subject:
 
 
 def update_subject(dir: Path, fn: Callable[[Subject], None]) -> Subject:
+    dir = dir.resolve()
     with locked_subject(dir) as subject:
         fn(subject)
         _save_subject(subject, dir / SUBJECT_FILE)

@@ -85,6 +85,7 @@ ModalScreen {
 
 .dialog {
     width: 68;
+    max-width: 100%;
     height: auto;
     padding: 1 2;
     border: round $panel-lighten-2;

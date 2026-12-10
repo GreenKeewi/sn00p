@@ -1,9 +1,12 @@
 import asyncio
 from collections.abc import Callable
+from contextlib import ExitStack
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
+
+from filelock import FileLock
 
 from sn00p.detect import detect
 from sn00p.findings import merge_findings
@@ -11,7 +14,7 @@ from sn00p.models import Fact, RunRecord, Subject, Target, ToolStatus, Verdict
 from sn00p.proxy import ProxySettings
 from sn00p.report.render import write_subject_report
 from sn00p.scoring import _normalized_value
-from sn00p.store import load_subject, locked_subject, update_subject
+from sn00p.store import locked_subject, update_subject
 from sn00p.tools.manifest import ToolManifest, load_manifests
 from sn00p.tools.runner import RunEvent, RunHandle, RunOptions, plan_run, run_tools
 
@@ -115,78 +118,82 @@ async def _run_fact(
     install_missing: Callable[[list[ToolManifest]], bool] | None = None,
     stream_findings: bool = False,
 ) -> RunRecord:
-    subject = load_subject(subject_dir)
-    # Active modes (they contact the target directly) run only when the user turned them on:
-    # `--active` for one CLI run, or the subject's Active toggle (confirmed in the TUI).
-    active = subject.active if opts.active is None else opts.active
-    fact = next((fact for fact in subject.facts if fact.id == fact_id), None)
-    if fact is None:
-        raise ValueError(f"unknown fact {fact_id!r}")
-    if opts.concurrency < 1:
-        raise ValueError("concurrency must be positive")
-
+    subject_dir = subject_dir.resolve()
     started = datetime.now(timezone.utc)
     run_id = f"{started:%Y%m%d-%H%M%S}-{uuid4().hex[:8]}"
     out_dir = Path("runs") / run_id
     raw_dir = out_dir / "raw"
-    (subject_dir / raw_dir).mkdir(parents=True)
-    run_options = RunOptions(active, opts.only, opts.skip, opts.proxy, opts.concurrency, subject_dir / out_dir)
-    target = Target(fact.kind, fact.value, fact.value)
-    manifests = load_manifests()
-    planned, statuses = plan_run(target, manifests, run_options)
-    if install_missing is not None:
-        missing = dict.fromkeys(status.tool for status in statuses if status.message.startswith("not installed:"))
-        if missing and install_missing([manifests[name] for name in missing]):
-            planned, statuses = plan_run(target, manifests, run_options)
+    with ExitStack() as run:
+        with locked_subject(subject_dir) as subject:
+            # Active modes (they contact the target directly) run only when the user turned them on:
+            # `--active` for one CLI run, or the subject's Active toggle (confirmed in the TUI).
+            active = subject.active if opts.active is None else opts.active
+            fact = next((fact for fact in subject.facts if fact.id == fact_id), None)
+            if fact is None:
+                raise ValueError(f"unknown fact {fact_id!r}")
+            if opts.concurrency < 1:
+                raise ValueError("concurrency must be positive")
 
-    handle = RunHandle([], statuses)
-    record = RunRecord(run_id, fact_id, started, None, statuses, opts.proxy.url is not None, False, raw_dir.as_posix())
-    total = len(planned) + len(statuses)
-    saved = 0
+            # Keep deletion out while tools can create raw files, including between saves.
+            run.enter_context(FileLock(subject_dir / f".run-{run_id}.lock"))
+            (subject_dir / raw_dir).mkdir(parents=True)
+        run_options = RunOptions(active, opts.only, opts.skip, opts.proxy, opts.concurrency, subject_dir / out_dir)
+        target = Target(fact.kind, fact.value, fact.value)
+        manifests = load_manifests()
+        planned, statuses = plan_run(target, manifests, run_options)
+        if install_missing is not None:
+            missing = dict.fromkeys(status.tool for status in statuses if status.message.startswith("not installed:"))
+            if missing and install_missing([manifests[name] for name in missing]):
+                planned, statuses = plan_run(target, manifests, run_options)
 
-    def persist_findings(current: Subject) -> None:
-        # A concurrent removal must not put the removed fact back into the evidence.
-        seeds = [fact_id] if any(item.id == fact_id for item in current.facts) else []
-        by_id = {finding.id: finding for finding in current.findings}
-        for finding in handle.findings[saved:]:
-            existing = by_id.get(finding.id)
-            incoming = replace(finding, seed_facts=seeds)
-            if existing is not None:
-                incoming = replace(incoming, kind=existing.kind, value=existing.value)
-                incoming, = merge_findings([existing, incoming])
-            by_id[finding.id] = incoming
-        current.findings = list(by_id.values())
+        handle = RunHandle([], statuses)
+        record = RunRecord(run_id, fact_id, started, None, statuses, opts.proxy.url is not None, False, raw_dir.as_posix())
+        total = len(planned) + len(statuses)
+        saved = 0
 
-    def persist(current: Subject) -> None:
-        if saved < len(handle.findings):
-            persist_findings(current)
-        current.runs.append(record)
+        def persist_findings(current: Subject) -> None:
+            # A concurrent removal must not put the removed fact back into the evidence.
+            seeds = [fact_id] if any(item.id == fact_id for item in current.facts) else []
+            by_id = {finding.id: finding for finding in current.findings}
+            for finding in handle.findings[saved:]:
+                existing = by_id.get(finding.id)
+                incoming = replace(finding, seed_facts=seeds)
+                if existing is not None:
+                    incoming = replace(incoming, kind=existing.kind, value=existing.value)
+                    incoming, = merge_findings([existing, incoming])
+                by_id[finding.id] = incoming
+            current.findings = list(by_id.values())
 
-    def relay(event: RunEvent) -> None:
-        nonlocal saved
-        added = None
-        if event.phase == "done":
-            added = 0
+        def persist(current: Subject) -> None:
             if saved < len(handle.findings):
-                def save(current: Subject) -> None:
-                    nonlocal added
-                    before = len(current.findings)
-                    persist_findings(current)
-                    added = len(current.findings) - before
+                persist_findings(current)
+            current.runs.append(record)
 
-                _update_and_report(subject_dir, save, formats)
-                saved = len(handle.findings)
-        on_event(replace(event, total=total, new_findings=added))
+        def relay(event: RunEvent) -> None:
+            nonlocal saved
+            added = None
+            if event.phase == "done":
+                added = 0
+                if saved < len(handle.findings):
+                    def save(current: Subject) -> None:
+                        nonlocal added
+                        before = len(current.findings)
+                        persist_findings(current)
+                        added = len(current.findings) - before
 
-    try:
-        emit = relay if stream_findings else on_event
-        for status in statuses:
-            emit(RunEvent(status.tool, "done", status))
-        await run_tools(planned, run_options, handle, emit)
-    except (asyncio.CancelledError, KeyboardInterrupt):
-        record.interrupted = True
-        raise
-    finally:
-        record.finished_at = datetime.now(timezone.utc)
-        _update_and_report(subject_dir, persist, formats)
-    return record
+                    _update_and_report(subject_dir, save, formats)
+                    saved = len(handle.findings)
+            on_event(replace(event, total=total, new_findings=added))
+
+        try:
+            emit = relay if stream_findings else on_event
+            for status in statuses:
+                emit(RunEvent(status.tool, "done", status))
+            await run_tools(planned, run_options, handle, emit)
+        except (asyncio.CancelledError, KeyboardInterrupt):
+            record.interrupted = True
+            raise
+        finally:
+            record.finished_at = datetime.now(timezone.utc)
+            _update_and_report(subject_dir, persist, formats)
+        return record

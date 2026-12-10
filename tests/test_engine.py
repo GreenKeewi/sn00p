@@ -11,7 +11,7 @@ from sn00p.leads import leads_for
 from sn00p.models import Finding
 from sn00p.proxy import ProxySettings
 from sn00p.report import render
-from sn00p.store import create_subject, load_subject
+from sn00p.store import create_subject, delete_subject, load_subject
 from sn00p.tools import runner
 from sn00p.tools.manifest import load_manifests
 
@@ -34,6 +34,18 @@ def test_run_fact_writes_subject_with_links_only_kind(subject_dir):
     assert report["runs"][0]["fact_id"] == fact.id
     assert report["links"]
     assert any(credit["name"] == "OSINT Framework" for credit in report["credits"])
+
+
+def test_running_fact_blocks_delete_between_writes(subject_dir, monkeypatch):
+    fact = engine.add_fact(subject_dir, "name", "Jordan Lee")
+
+    async def run_tools(*_):
+        with pytest.raises(OSError, match="This subject is open in another sn00p window"):
+            delete_subject(subject_dir, cases_dir=subject_dir.parent)
+
+    monkeypatch.setattr(engine, "run_tools", run_tools)
+    run = asyncio.run(engine.run_fact(subject_dir, fact.id, OPTIONS, lambda _: None))
+    assert load_subject(subject_dir).runs == [run]
 
 
 def test_run_fact_sets_seed_and_merges_existing(subject_dir, monkeypatch, tmp_path):
