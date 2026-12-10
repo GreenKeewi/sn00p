@@ -170,10 +170,12 @@ def test_agent_guide_commands_are_in_help(invoke):
     commands = re.findall(r"^sn00p subject ([a-z-]+)\b.* --json$", guide, re.MULTILINE)
     assert len(set(commands)) == 10
     root_help = CliRunner().invoke(cli.app, ["--help"], terminal_width=120)
-    assert root_help.exit_code == 0 and re.search(r"\bsubject\b", root_help.stdout)
+    assert root_help.exit_code == 0 and re.search(r"\bsubject\b", re.sub(r"\x1b\[[0-9;]*m", "", root_help.stdout))
     subject_help = invoke("--help")
     assert subject_help.exit_code == 0
+    # CI forces colour, so strip ANSI codes before matching words.
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", subject_help.stdout)
     for command in commands:
-        assert re.search(rf"\b{command}\b", subject_help.stdout)
+        assert re.search(rf"\b{command}\b", plain)
         help_result = invoke(command, "--help")
         assert help_result.exit_code == 0 and "--json" in help_result.stdout

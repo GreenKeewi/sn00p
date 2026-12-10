@@ -575,7 +575,9 @@ async def test_web_toggle_waits_for_launch_and_stops_on_second_key_and_exit(jord
         async def wait():
             return 0
 
-        process = SimpleNamespace(pid=123, stdout=asyncio.StreamReader(), returncode=None, wait=wait)
+        process = SimpleNamespace(
+            pid=123, stdout=asyncio.StreamReader(), returncode=None, wait=wait, terminate=lambda: None,
+        )
         launched.append((argv, process))
         return process
 
