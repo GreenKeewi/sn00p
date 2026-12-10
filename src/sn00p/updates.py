@@ -32,7 +32,7 @@ def latest_release(proxy: str | None) -> str | None:
         )
         response.raise_for_status()
         tag = response.json()["tag_name"]
-    except (httpx.HTTPError, ImportError, KeyError, TypeError, ValueError):
+    except (httpx.HTTPError, httpx.InvalidURL, ImportError, KeyError, TypeError, ValueError):
         return None
     return tag if isinstance(tag, str) and _TAG.fullmatch(tag) else None
 

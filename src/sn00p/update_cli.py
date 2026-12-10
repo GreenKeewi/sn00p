@@ -46,7 +46,7 @@ def _apply_release(source: str, receipt_path: Path, *, yes: bool) -> None:
     # Update the environment that launched us, including installations in custom uv directories.
     env = {**os.environ, "UV_TOOL_DIR": str(prefix.parent), "UV_TOOL_BIN_DIR": str(entrypoint.parent)}
     install = [find_uv_bin(), "tool", "install", "--force", source]
-    review = [sys.executable, "-m", "sn00p.update_cli", *(["--yes"] if yes else [])]
+    review = [sys.executable, "-I", "-m", "sn00p.update_cli", *(["--yes"] if yes else [])]
     if _WINDOWS:
         script = Path(__file__).with_name("_windows_update.py")
         # The Python process and its venv redirector both have files open in the tool env.

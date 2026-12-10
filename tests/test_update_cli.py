@@ -114,7 +114,7 @@ def test_update_uses_uv_and_reviews_pins_in_upgraded_python(invoke, monkeypatch,
     assert commands == [
         [str(executable.with_name("uv")), "tool", "install", "--force",
          "git+https://github.com/GreenKeewi/sn00p@v0.2.0"],
-        [str(executable), "-m", "sn00p.update_cli", "--yes"],
+        [str(executable), "-I", "-m", "sn00p.update_cli", "--yes"],
     ]
 
 
