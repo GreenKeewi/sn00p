@@ -27,7 +27,7 @@ irm https://raw.githubusercontent.com/GreenKeewi/sn00p/main/install/install.ps1 
 **macOS / Linux**
 
 ```sh
-sh -c "$(curl -LsSf https://raw.githubusercontent.com/GreenKeewi/sn00p/main/install/install.sh)"
+curl -LsSf https://raw.githubusercontent.com/GreenKeewi/sn00p/main/install/install.sh | sh
 ```
 
 If you already use uv or pipx: `uv tool install git+https://github.com/GreenKeewi/sn00p` or

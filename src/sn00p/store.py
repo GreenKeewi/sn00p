@@ -90,6 +90,7 @@ def _read_subject(path: Path) -> Subject:
         raise SubjectSchemaError(f"Subject was made by sn00p {version}, schema {schema}. "
                                  f"This version supports schema {_SCHEMA_VERSION}.")
     data.pop("sn00p_version", None)
+    data.pop("trawl_version", None)  # files saved before the rename
     data["created_at"] = datetime.fromisoformat(data["created_at"])
     data["facts"] = [Fact(**{**fact, "added_at": datetime.fromisoformat(fact["added_at"])})
                      for fact in data["facts"]]
