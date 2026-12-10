@@ -68,7 +68,8 @@ jobs:
                           if status['tool'] == tool]
               assert statuses, f'{tool}: no run status in {reports[0]}'
               assert all(status['state'] != 'failed' for status in statuses), statuses
-              findings = [finding for finding in report['findings'] if tool in finding['sources']]
+              infrastructure = [item for items in report.get('infrastructure', {}).values() for item in items]
+              findings = [finding for finding in [*report['findings'], *infrastructure] if tool in finding['sources']]
               assert findings, f'{tool}: no findings in {reports[0]}; statuses: {statuses}'
               print(f'{tool}: {len(findings)} findings')
           PY

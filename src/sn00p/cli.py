@@ -32,6 +32,7 @@ from sn00p.models import LauncherLink, Subject, Target
 from sn00p.paths import default_cases_dir
 from sn00p.proxy import ProxySettings, parse_proxy
 from sn00p.report.render import available_credits, credits_for
+from sn00p.findings import INFRASTRUCTURE_LABELS, is_infrastructure
 from sn00p.scoring import _LEVEL_ORDER, score_finding
 from sn00p.store import create_subject, load_subject
 from sn00p.tools.commands import app as tools_app
@@ -113,12 +114,21 @@ def _print_tool_event(console: Console, event: RunEvent) -> None:
 
 
 def _print_findings(console: Console, subject: Subject, subject_dir: Path) -> None:
+    infrastructure: dict[str, int] = {}
+    for finding in subject.findings:
+        if is_infrastructure(finding):
+            infrastructure[finding.kind] = infrastructure.get(finding.kind, 0) + 1
     findings = [
         (finding, score_finding(finding, subject), subject.verdicts.get(finding.id, "unreviewed"))
-        for finding in subject.findings if subject.verdicts.get(finding.id) != "rejected"
+        for finding in subject.findings
+        if not is_infrastructure(finding) and subject.verdicts.get(finding.id) != "rejected"
     ]
+    if infrastructure:
+        counts = ", ".join(f"{count:,} {INFRASTRUCTURE_LABELS.get(kind, kind)}" for kind, count in infrastructure.items())
+        console.print(f"Infrastructure: {counts} (listed in the report)")
     if not findings:
-        console.print("No findings.")
+        if not infrastructure:
+            console.print("No findings.")
         return
     findings.sort(key=lambda row: (row[2] != "confirmed", _LEVEL_ORDER[row[1].level]))
     table = Table(title="Findings", title_justify="left", box=None, pad_edge=False)
