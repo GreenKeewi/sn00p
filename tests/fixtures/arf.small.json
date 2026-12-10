@@ -1,0 +1,160 @@
+{
+  "name": "OSINT Framework",
+  "type": "folder",
+  "children": [
+    {
+      "name": "Username",
+      "type": "folder",
+      "children": [
+        {
+          "name": "Username Search",
+          "type": "folder",
+          "children": [
+            {
+              "name": "GitHub",
+              "type": "url",
+              "url": "https://github.com/",
+              "description": "Code hosting",
+              "status": "live",
+              "pricing": "free",
+              "opsec": "passive",
+              "registration": false,
+              "api": true,
+              "localInstall": false,
+              "deprecated": false,
+              "input": "username"
+            },
+            {
+              "name": "Legacy User Search",
+              "type": "url",
+              "url": "https://users.example.com/"
+            },
+            {
+              "name": "Paid Users",
+              "type": "url",
+              "url": "https://paid.example.com/",
+              "pricing": "paid",
+              "registration": true
+            },
+            {
+              "name": "Inactive Users",
+              "type": "url",
+              "url": "https://inactive.example.com/",
+              "status": "down"
+            },
+            {
+              "name": "Account Directory",
+              "type": "url",
+              "url": "https://accounts.example.com/"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Email Address",
+      "type": "folder",
+      "children": [
+        {
+          "name": "Provider",
+          "type": "url",
+          "url": "https://mail.example.com/"
+        },
+        {
+          "name": "Directory",
+          "type": "url",
+          "url": "https://email.example.com/"
+        },
+        {
+          "name": "Lookup",
+          "type": "url",
+          "url": "https://lookup.example.com/"
+        },
+        {
+          "name": "Validation",
+          "type": "url",
+          "url": "https://validate.example.com/"
+        },
+        {
+          "name": "Mail Archive",
+          "type": "url",
+          "url": "https://archives.example.com/"
+        }
+      ]
+    },
+    {
+      "name": "Domain Name",
+      "type": "folder",
+      "children": [
+        {
+          "name": "Certificates",
+          "type": "url",
+          "url": "https://crt.sh/"
+        },
+        {
+          "name": "Domain Directory",
+          "type": "url",
+          "url": "https://domain.example.com/"
+        },
+        {
+          "name": "Registration Records",
+          "type": "url",
+          "url": "https://whois.example.com/"
+        },
+        {
+          "name": "DNS Records",
+          "type": "url",
+          "url": "https://dns.example.com/"
+        },
+        {
+          "name": "Passive DNS",
+          "type": "url",
+          "url": "https://pdns.example.com/"
+        }
+      ]
+    },
+    {
+      "name": "Social Networks",
+      "type": "folder",
+      "children": [
+        {
+          "name": "Twitter",
+          "type": "folder",
+          "children": [
+            {
+              "name": "Profile",
+              "type": "url",
+              "url": "https://social.example.com/"
+            },
+            {
+              "name": "Search",
+              "type": "url",
+              "url": "https://search.example.com/"
+            }
+          ]
+        },
+        {
+          "name": "Other",
+          "type": "folder",
+          "children": [
+            {
+              "name": "Public Posts",
+              "type": "url",
+              "url": "https://posts.example.com/"
+            },
+            {
+              "name": "Public Profiles",
+              "type": "url",
+              "url": "https://profiles.example.com/"
+            },
+            {
+              "name": "Public Groups",
+              "type": "url",
+              "url": "https://groups.example.com/"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

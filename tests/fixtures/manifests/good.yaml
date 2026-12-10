@@ -1,0 +1,25 @@
+name: Sample Utility
+author: Sample Project
+license: MIT
+repo: https://example.com/sample
+description: Fixture command.
+version: "1.2.3"
+install:
+  kind: python
+  package: sample==1.2.3
+  entrypoint: sample
+command: ["{exe}", "--query", "{value}"]
+modes:
+  - name: default
+    opsec: passive
+    args: []
+    target_kinds: [username, domain]
+  - name: extended
+    opsec: active
+    args: ["--extended"]
+    target_kinds: [domain]
+output: stdout_json
+parser: sample_parser
+platforms: [windows, macos, linux]
+proxy: flag
+proxy_flag: ["--proxy", "{proxy}"]

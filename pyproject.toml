@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "trawl"
+version = "0.1.0"
+description = "OSINT catalogue launcher and tool orchestrator"
+requires-python = ">=3.10"
+dependencies = [
+    "filelock",
+    "httpx[socks]",
+    "jinja2",
+    "keyring",
+    "phonenumbers",
+    "platformdirs",
+    "pyyaml",
+    "rich",
+    "tldextract",
+    "tomli; python_version < '3.11'",
+    "typer",
+    "uv",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-asyncio", "respx"]
+
+[project.scripts]
+trawl = "trawl.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/trawl"]

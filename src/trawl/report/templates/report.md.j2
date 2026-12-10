@@ -1,0 +1,52 @@
+# trawl case report
+
+Target **{{ result.target.raw | md }}** ({{ result.target.kind | md }})
+
+Started {{ result.started_at.isoformat() }}
+{% if result.finished_at %}
+Finished {{ result.finished_at.isoformat() }}
+{% endif %}
+{% if result.interrupted %}
+Interrupted
+{% endif %}
+{% if result.proxy_used %}
+Proxy used
+{% endif %}
+{% if result.findings %}
+
+## Findings
+
+{% for finding in result.findings %}
+- {{ finding.kind | md }} · {{ finding.value | md }} · {{ finding.sources | join(", ") | md }} · Confidence {{ finding.confidence }}{% if finding.url | web_url %} · <{{ finding.url }}>{% endif %}{% if finding.raw_ref %} · Raw output {{ finding.raw_ref | md }}{% endif %}{{ "\n" }}
+{% endfor %}
+{% endif %}
+{% if result.statuses %}
+
+## Tool status
+
+{% for status in result.statuses %}
+- {{ status.tool | md }} · {{ status.state }} · {{ status.message | md }} ({{ status.duration_s }} s)
+{% endfor %}
+{% endif %}
+{% if result.links %}
+
+## Launcher links
+
+{% for link in result.links %}
+- {{ link.name | md }}{% if link.url | web_url %} · <{{ link.url }}>{% endif %}{% if link.category_path %} · {{ link.category_path | join(" / ") | md }}{% endif %}{% if link.paste_hint %} · {{ link.paste_hint | md }}{% endif %}{{ "\n" }}
+{% endfor %}
+{% endif %}
+{% if result.suggestions %}
+
+## Suggested targets
+
+{% for target in result.suggestions %}
+- {{ target.kind | md }} · {{ target.value | md }}
+{% endfor %}
+{% endif %}
+
+## Credits
+
+{% for credit in credits %}
+- {{ credit.name | md }} · {{ credit.author | md }} · {{ credit.license | md }}{% if credit.url | web_url %} · <{{ credit.url }}>{% endif %}{{ "\n" }}
+{% endfor %}
