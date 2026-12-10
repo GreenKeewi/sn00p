@@ -12,6 +12,7 @@ dependencies = [
     "httpx[socks]",
     "jinja2",
     "keyring",
+    "packaging",
     "phonenumbers",
     "platformdirs",
     "pyyaml",
