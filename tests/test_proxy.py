@@ -76,3 +76,9 @@ def test_proxy_schemes(scheme):
 def test_proxy_requires_valid_endpoint():
     with pytest.raises(ValueError, match="proxy"):
         parse_proxy("http://127.0.0.1:wrong")
+
+
+def test_flag_proxy_goes_before_end_of_options_marker(manifest):
+    tool = replace(manifest, proxy="flag", proxy_flag=["--proxy", "{proxy}"])
+    argv, _ = apply_proxy(tool, ["tool", "--", "-weird-name"], {}, ProxySettings(PROXY))
+    assert argv == ["tool", "--proxy", PROXY, "--", "-weird-name"]

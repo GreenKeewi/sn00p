@@ -46,4 +46,9 @@ def apply_proxy(
     flags = manifest.proxy_flag or []
     if not any("{proxy}" in flag for flag in flags):
         return None
-    return [*argv, *(flag.replace("{proxy}", proxy.url) for flag in flags)], proxied_env
+    extra = [flag.replace("{proxy}", proxy.url) for flag in flags]
+    # Options after a "--" separator would be read as the target, so insert them before it.
+    if "--" in argv:
+        cut = argv.index("--")
+        return [*argv[:cut], *extra, *argv[cut:]], proxied_env
+    return [*argv, *extra], proxied_env
