@@ -1,7 +1,6 @@
 #!/bin/sh
 
-# Where sn00p is installed from: this repository, never a package index. Set SN00P_SOURCE
-# to a git URL or a local folder to install from somewhere else.
+# Install a tagged release from this repository, or use SN00P_SOURCE if supplied.
 DEFAULT_SOURCE='git+https://github.com/GreenKeewi/sn00p'
 
 fail() {
@@ -27,14 +26,24 @@ else
 fi
 
 installed=$("$uv_bin" tool list 2>/dev/null) || fail 'Could not list installed uv tools.'
-source=${SN00P_SOURCE:-$DEFAULT_SOURCE}
+source=${SN00P_SOURCE:-}
+if [ -z "$source" ]; then
+    tag=
+    if release=$(curl -LsSf --max-time 5 -H 'Accept: application/vnd.github+json' \
+        'https://api.github.com/repos/GreenKeewi/sn00p/releases/latest' 2>/dev/null); then
+        tag=$(printf '%s' "$release" | tr -d '\r\n' |
+            sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\(v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*/\1/p')
+    fi
+    if [ -n "$tag" ]; then
+        source="$DEFAULT_SOURCE@$tag"
+    else
+        printf '%s\n' 'No release tag available. Installing from main.'
+        source=$DEFAULT_SOURCE
+    fi
+fi
 if printf '%s\n' "$installed" | grep -q '^sn00p v'; then
     printf '%s\n' 'Updating sn00p...'
-    if [ -n "${SN00P_SOURCE:-}" ]; then
-        "$uv_bin" tool install --python 3.12 --managed-python --force -- "$source" || fail 'Could not reinstall sn00p.'
-    else
-        "$uv_bin" tool upgrade sn00p || fail 'Could not upgrade sn00p.'
-    fi
+    "$uv_bin" tool install --python 3.12 --managed-python --force -- "$source" || fail 'Could not reinstall sn00p.'
 else
     printf '%s\n' 'Installing sn00p...'
     "$uv_bin" tool install --python 3.12 --managed-python -- "$source" || fail 'Could not install sn00p.'
