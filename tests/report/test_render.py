@@ -5,30 +5,33 @@ from types import SimpleNamespace
 from typer.testing import CliRunner
 
 from trawl.cli import app
-from trawl.models import Credit, Finding, LauncherLink, RunResult, Target, ToolStatus
+from trawl.models import Fact, Finding, RunRecord, Subject, ToolStatus
 from trawl.report import render
-from trawl.report.render import credits_for, write_case
+from trawl.report.render import credits_for, write_subject_report
 
 
-def _result(raw="torvalds"):
-    return RunResult(
-        target=Target("username", raw, raw),
-        started_at=datetime(2026, 12, 9, 13, 0, tzinfo=timezone.utc),
-        finished_at=None,
+def _subject(label="torvalds"):
+    now = datetime(2026, 12, 9, 13, 0, tzinfo=timezone.utc)
+    return Subject(
+        id="jordan",
+        label=label,
+        created_at=now,
+        facts=[Fact("first", "username", "torvalds", "user", None, now)],
         findings=[Finding("account", "torvalds", "https://github.com/torvalds", 1.0, ["Sample Tool"], None)],
-        statuses=[ToolStatus("Sample Tool", "ok", "Finished", 0.2)],
-        links=[LauncherLink("GitHub profile", "https://github.com/torvalds", True, None,
-                            ("Username", "Overlay"), "free", False, "passive", "live", "overlay", None)],
-        suggestions=[],
-        credits=[Credit("Sample Tool", "Example Author", "Apache-2.0", "https://example.com/tool", "tool")],
-        proxy_used=False,
-        interrupted=False,
+        verdicts={},
+        runs=[RunRecord("run1", "first", now, None,
+                        [ToolStatus("Sample Tool", "ok", "Finished", 0.2)],
+                        False, False, "runs/run1/raw")],
     )
 
 
-def test_reports_include_credits(tmp_path):
-    result = _result()
-    paths = write_case(result, tmp_path / "sample-case", {"html", "json", "md"})
+def test_reports_include_credits(tmp_path, monkeypatch):
+    monkeypatch.setattr(render, "load_manifests", lambda: {
+        "Sample Tool": SimpleNamespace(name="Sample Tool", author="Example Author", license="Apache-2.0",
+                                       repo="https://example.com/tool"),
+    })
+    subject = _subject()
+    paths = write_subject_report(subject, tmp_path / "sample-case", {"html", "json", "md"})
 
     assert {path.name for path in paths.values()} == {"report.html", "report.json", "report.md"}
     for path in paths.values():
@@ -38,13 +41,12 @@ def test_reports_include_credits(tmp_path):
             assert text in contents
     data = json.loads(paths["json"].read_bytes())
     assert data["schema_version"] == 1
-    assert data["started_at"] == "2026-12-09T13:00:00+00:00"
-    assert data["finished_at"] is None
-    assert len(result.credits) == 1
+    assert data["created_at"] == "2026-12-09T13:00:00+00:00"
+    assert data["runs"][0]["finished_at"] is None
 
 
 def test_html_has_no_external_urls_except_links(tmp_path):
-    content = write_case(_result(), tmp_path, {"html"})["html"].read_text(encoding="utf-8")
+    content = write_subject_report(_subject(), tmp_path, {"html"})["html"].read_text(encoding="utf-8")
 
     assert "<script src=" not in content
     assert "<link href=http" not in content
@@ -52,22 +54,22 @@ def test_html_has_no_external_urls_except_links(tmp_path):
 
 
 def test_report_marks_interrupted_and_proxy(tmp_path):
-    result = _result()
-    result.interrupted = result.proxy_used = True
-    paths = write_case(result, tmp_path, {"html", "json", "md"})
+    subject = _subject()
+    subject.runs[0].interrupted = subject.runs[0].proxy_used = True
+    paths = write_subject_report(subject, tmp_path, {"html", "json", "md"})
 
     for kind in ("html", "md"):
         content = paths[kind].read_text(encoding="utf-8").lower()
         assert "interrupted" in content and "proxy used" in content
     data = json.loads(paths["json"].read_bytes())
-    assert data["interrupted"] is data["proxy_used"] is True
+    assert data["runs"][0]["interrupted"] is data["runs"][0]["proxy_used"] is True
 
 
-def test_raw_target_html_escaped(tmp_path):
-    result = _result("<script>alert(1)</script>")
-    result.findings[0].url = "javascript:alert(1)"
+def test_subject_label_html_escaped(tmp_path):
+    subject = _subject("<script>alert(1)</script>")
+    subject.findings[0].url = "javascript:alert(1)"
 
-    paths = write_case(result, tmp_path, {"html", "md"})
+    paths = write_subject_report(subject, tmp_path, {"html", "md"})
     html = paths["html"].read_text(encoding="utf-8")
     markdown = paths["md"].read_text(encoding="utf-8")
     assert "&lt;script&gt;" in html
@@ -77,12 +79,7 @@ def test_raw_target_html_escaped(tmp_path):
 
 
 def test_credits_adds_manifest_and_unlisted_site(monkeypatch):
-    result = _result()
-    result.credits.clear()
-    result.links.append(LauncherLink(
-        "Unlisted Site", "https://site.example.com/", False, None, ("Username",),
-        None, None, None, None, "framework", None,
-    ))
+    subject = _subject()
     monkeypatch.setattr(render, "load_manifests", lambda: {
         "Sample Tool": SimpleNamespace(name="Sample Tool", author="Example Author", license="MIT",
                                        repo="https://example.com/sample-tool"),
@@ -90,11 +87,11 @@ def test_credits_adds_manifest_and_unlisted_site(monkeypatch):
                                        repo="https://example.com/unused-tool"),
     })
 
-    credits = credits_for(result)
+    credits = credits_for(subject)
 
     assert "Unused Tool" not in {credit.name for credit in credits}
-    site = next(credit for credit in credits if credit.name == "Unlisted Site")
-    assert site.url == "https://site.example.com/"
+    site = next(credit for credit in credits if credit.kind == "site" and credit.license == "License not listed")
+    assert site.url.startswith(("http://", "https://"))
     assert site.license == "License not listed"
     tool = next(credit for credit in credits if credit.name == "Sample Tool")
     assert tool.url == "https://example.com/sample-tool"
@@ -115,9 +112,56 @@ def test_credits_cli_discovers_manifests(monkeypatch):
 
 
 def test_markdown_does_not_embed_malformed_link(tmp_path):
-    result = _result()
-    result.links[0].url = "https://example.com/>broken"
+    subject = _subject()
+    subject.findings[0].url = "https://example.com/>broken"
 
-    markdown = write_case(result, tmp_path, {"md"})["md"].read_text(encoding="utf-8")
+    markdown = write_subject_report(subject, tmp_path, {"md"})["md"].read_text(encoding="utf-8")
 
     assert "<https://example.com/>broken>" not in markdown
+
+
+def test_report_omits_rejected_and_orders_confirmed_first(tmp_path):
+    subject = _subject()
+    pending = subject.findings[0]
+    pending.value = "Pending profile"
+    confirmed = Finding("account", "Confirmed profile", None, 0.1, [], None)
+    rejected = Finding("account", "Rejected profile", None, 1.0, [], None)
+    subject.findings.extend([confirmed, rejected])
+    subject.verdicts = {confirmed.id: "confirmed", rejected.id: "rejected"}
+
+    paths = write_subject_report(subject, tmp_path, {"html", "json", "md"})
+
+    for kind in ("html", "md"):
+        content = paths[kind].read_text(encoding="utf-8")
+        assert content.index(confirmed.value) < content.index(pending.value)
+        assert rejected.value not in content
+        assert "unverified" in content
+    data = json.loads(paths["json"].read_bytes())
+    assert [finding["id"] for finding in data["findings"]] == [confirmed.id, pending.id]
+    assert data["findings"][0]["verdict"] == "confirmed"
+    assert rejected.id not in data["verdicts"]
+
+
+def test_reports_sort_unreviewed_by_match_level_and_include_reasons(tmp_path):
+    subject = _subject()
+    subject.facts.extend([
+        Fact("name", "name", "Jordan Lee", "user", None, subject.created_at),
+        Fact("email", "email", "jordan@example.com", "user", None, subject.created_at),
+    ])
+    weak = subject.findings[0]
+    weak.seed_facts = ["first"]
+    strong = Finding("account", "Corroborated profile", None, 0.5, [], None,
+                     attributes={"name": ["Jordan Lee"], "emails": ["jordan@example.com"]})
+    subject.findings.append(strong)
+
+    paths = write_subject_report(subject, tmp_path, {"html", "json", "md"})
+
+    for kind in ("html", "md"):
+        content = paths[kind].read_text(encoding="utf-8").split("Findings", 1)[1]
+        assert content.index(strong.value) < content.index(weak.value)
+        for text in ("strong", "unverified", "name matches", "email matches", "only shares the username"):
+            assert text in content
+    data = json.loads(paths["json"].read_bytes())
+    assert [(finding["level"], finding["reasons"]) for finding in data["findings"]] == [
+        ("strong", ["name matches", "email matches"]), ("unverified", ["only shares the username"]),
+    ]

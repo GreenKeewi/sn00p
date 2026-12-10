@@ -1,17 +1,9 @@
 from dataclasses import replace
 
 from trawl.detect import detect
-from trawl.models import Finding, Target
+from trawl.models import Finding, Target, _normalized, finding_id as finding_id
 
 _SUGGESTED_KINDS = {"email", "domain", "username", "phone", "ip"}
-
-
-def _normalized(kind: str, value: str) -> str:
-    if kind in {"email", "domain", "username"}:
-        return value.lower()
-    if kind == "url":
-        return value.rstrip("/")
-    return value
 
 
 def merge_findings(findings: list[Finding]) -> list[Finding]:
@@ -20,10 +12,18 @@ def merge_findings(findings: list[Finding]) -> list[Finding]:
         key = finding.kind, _normalized(finding.kind, finding.value)
         existing = merged.get(key)
         if existing is None:
-            merged[key] = replace(finding, sources=sorted(set(finding.sources)))
+            merged[key] = replace(
+                finding,
+                sources=sorted(set(finding.sources)),
+                attributes={name: list(dict.fromkeys(values)) for name, values in finding.attributes.items()},
+                seed_facts=list(dict.fromkeys(finding.seed_facts)),
+            )
             continue
         existing.sources = sorted(set(existing.sources).union(finding.sources))
         existing.confidence = max(existing.confidence, finding.confidence)
+        for name, values in finding.attributes.items():
+            existing.attributes[name] = list(dict.fromkeys([*existing.attributes.get(name, []), *values]))
+        existing.seed_facts = list(dict.fromkeys([*existing.seed_facts, *finding.seed_facts]))
         if existing.url is None:
             existing.url = finding.url
     return list(merged.values())
