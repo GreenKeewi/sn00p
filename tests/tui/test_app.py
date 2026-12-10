@@ -1,18 +1,25 @@
 from __future__ import annotations
 
 import asyncio
+import sys
+from contextlib import nullcontext
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
-from textual.widgets import DataTable, Input, Static
+from rich.text import Text
+from textual.color import Color
+from textual.widgets import DataTable, Input, Select, Static, TabbedContent, Tabs
 
 from sn00p.findings import finding_id
-from sn00p.models import Credit, Fact, Finding, LauncherLink, Subject
-from sn00p.tui import WEB_HOST, web_command
+from sn00p.models import Credit, Fact, Finding, LauncherLink, Subject, ToolStatus
+from sn00p.profile import PROFILE_EMPTY
+from sn00p.tui import WEB_HOST, web, web_command
+from sn00p.tui import app as workspace
 from sn00p.tui.app import ConfirmScreen, SubjectListScreen, SubjectScreen, Sn00pApp, check_fact
-from sn00p.tui.backend import ToolEvent
+from sn00p.tui.backend import EngineBackend, ToolEvent
 
 NOW = datetime(2026, 12, 9, tzinfo=timezone.utc)
 
@@ -364,3 +371,261 @@ async def test_infrastructure_kept_out_of_person_findings(jordan):
         assert [r[1] for r in rows(app, "findings")] == ["subdomain: h0.lee.dev", "subdomain: h1.lee.dev", "subdomain: h2.lee.dev"]
         await pilot.press("n")  # verdicts don't apply to infrastructure
         assert backend.verdicts == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("size", [(120, 40), (46, 32)])
+async def test_arrows_cross_pane_edges_and_tab_still_works(jordan, size):
+    backend, folder = jordan
+    app = Sn00pApp(backend=backend, subject_dir=folder)
+    async with app.run_test(size=size) as pilot:
+        screen = app.screen
+        tabs = screen.query_one(TabbedContent)
+        tab_bar = tabs.query_one(Tabs)
+        facts = screen.query_one("#facts", DataTable)
+        assert tabs.active == "tab-profile"
+        assert screen.focused is facts
+        await pilot.press("down")
+        assert facts.cursor_row == 1 and screen.focused is facts
+        await pilot.press("right")
+        assert screen.focused.id == "tools"
+        title = screen.query_one("#tools-pane .pane-title")
+        assert title.styles.color == Color.parse(app.get_css_variables()["accent"])
+        assert title.styles.text_style.bold
+        assert not screen.query_one("#facts-pane .pane-title").styles.text_style.bold
+        await pilot.press("left", "down", "down", "down")
+        assert screen.focused is tab_bar
+        await pilot.press("right", "right", "left")
+        assert tabs.active == "tab-findings"
+        assert tabs.get_tab("tab-findings").styles.color == Color.parse(app.get_css_variables()["accent"])
+        await pilot.press("down")
+        assert screen.focused.id == "findings"
+        await pilot.press("down", "up")
+        assert screen.focused.id == "findings"
+        await pilot.press("up", "up")
+        assert screen.focused is facts
+        await pilot.press("tab")
+        assert screen.focused.id == "tools"
+        await pilot.press("shift+tab")
+        assert screen.focused is facts
+        await pilot.press("right", "down")
+        assert screen.focused is tab_bar
+
+
+@pytest.mark.asyncio
+async def test_arrows_stay_in_dialog_widgets(jordan):
+    backend, folder = jordan
+    app = Sn00pApp(backend=backend, subject_dir=folder)
+    async with app.run_test() as pilot:
+        await pilot.press("a", "a", "c", "left", "b")
+        field = app.screen.query_one("#value", Input)
+        assert field.has_focus and field.value == "abc"
+        select = app.screen.query_one(Select)
+        select.focus()
+        await pilot.press("enter", "down", "enter")
+        assert select.value == "username"
+
+
+@pytest.mark.asyncio
+async def test_tools_render_semantic_theme_styles(jordan):
+    backend, folder = jordan
+    app = Sn00pApp(backend=backend, subject_dir=folder)
+    states = [
+        ("running", "", "… running", "accent"),
+        ("ok", "", "✓ done", "success"),
+        ("partial", "", "◐ partial", "warning"),
+        ("failed", "", "✗ failed", "error"),
+        ("timeout", "", "⧗ timed out", "warning"),
+        ("skipped", "not installed: test", "– not installed", "warning"),
+        ("skipped", "", "– skipped", "muted"),
+        ("unavailable", "", "– unavailable", "muted"),
+        ("interrupted", "", "– cancelled", "muted"),
+    ]
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        screen = app.screen
+        table = screen.query_one("#tools", DataTable)
+        for index, (state, note, label, color) in enumerate(states):
+            screen.on_tool_event(ToolEvent(f"tool{index}", "f1", state, note), history=True)
+            cell = table.get_cell(f"f1:tool{index}", "state")
+            assert isinstance(cell, Text) and cell.plain == label
+            if color == "muted":
+                assert cell.style == screen.get_component_rich_style("tool-state-muted")
+                assert cell.style.color is not None
+            else:
+                assert cell.style.color == Color.parse(app.get_css_variables()[color]).rich_color
+
+
+@pytest.mark.asyncio
+async def test_elapsed_time_ticks_and_each_tool_reports_findings(jordan, monkeypatch):
+    backend, folder = jordan
+    started, first_done, finish = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    clock = [102.0]
+    monkeypatch.setattr(workspace, "monotonic", lambda: clock[0])
+
+    async def run_fact(folder, fact_id, on_event):
+        on_event(ToolEvent("maigret", fact_id, "running", "", 0, 900, total=3))
+        on_event(ToolEvent("sherlock", fact_id, "running", "", 44, 600, total=3))
+        started.set()
+        await first_done.wait()
+        backend.subjects[folder].findings.append(account("https://example.net/jordan", ["f1"]))
+        on_event(ToolEvent("sherlock", fact_id, "ok", "", new_findings=1))
+        await finish.wait()
+        on_event(ToolEvent("maigret", fact_id, "ok", "", new_findings=0))
+        on_event(ToolEvent("holehe", fact_id, "skipped", "", total=3))
+
+    backend.run_fact = run_fact
+    app = Sn00pApp(backend=backend, subject_dir=folder)
+    async with app.run_test(size=(120, 40)) as pilot:
+        screen = app.screen
+        notices = []
+        monkeypatch.setattr(screen, "notify", lambda message, **kwargs: notices.append(message))
+        progress = screen.query_one("#run-progress", Static)
+        assert not progress.display
+        await pilot.press("r")
+        await asyncio.wait_for(started.wait(), timeout=2)
+        assert "running 2 of 3 · maigret 1:42 · sherlock 0:58" in str(progress.render())
+        assert "1:42 of 15:00" in str(progress.render())
+        clock[0] += 1
+        await pilot.pause(1.1)
+        assert rows(app, "tools")[0][3] == "1:43"
+        first_done.set()
+        await pilot.pause()
+        assert "+1 from sherlock" in notices
+        assert any("example.net/jordan" in row[1] for row in rows(app, "findings"))
+        assert "running 1 of 3" in str(progress.render())
+        finish.set()
+        await app.workers.wait_for_complete()
+        assert progress.display and "done · 2 ok, 1 skipped" in str(progress.render())
+        await pilot.pause(3.1)
+        assert not progress.display
+
+
+@pytest.mark.asyncio
+async def test_engine_backend_streams_new_findings_with_manifest_timeout(tmp_path, monkeypatch):
+    from sn00p import engine
+    from sn00p.store import load_subject
+    from sn00p.tools.runner import RunEvent
+
+    monkeypatch.setenv("SN00P_HOME", str(tmp_path / "home"))
+    backend = EngineBackend(tmp_path)
+    folder = backend.create_subject("Fixture subject")
+    fact = backend.add_fact(folder, "name", "Fixture subject")
+    finding = account("https://example.org/fixture", [])
+    monkeypatch.setattr(engine, "plan_run", lambda *args: ([object(), object()], []))
+
+    async def run_tools(planned, options, handle, emit):
+        for tool, mode in [("maigret", "default"), ("sherlock", "second")]:
+            emit(RunEvent(tool, "start", None, mode=mode))
+            handle.findings.append(finding)
+            status = ToolStatus(tool, "ok", "", 0)
+            handle.statuses.append(status)
+            emit(RunEvent(tool, "done", status, mode=mode))
+            assert [item.id for item in load_subject(folder).findings] == [finding.id]
+
+    monkeypatch.setattr(engine, "run_tools", run_tools)
+    events = []
+    await backend.run_fact(folder, fact.id, events.append)
+    assert [event.new_findings for event in events] == [None, 1, None, 0]
+    assert all(event.total == 2 for event in events)
+    assert events[0].started_at is not None and events[0].timeout_s == 900
+    assert events[2].mode == "second"
+    assert len(load_subject(folder).runs) == 1
+
+
+@pytest.mark.asyncio
+async def test_profile_reacts_to_verdict_keys_and_has_exact_empty_copy(jordan, monkeypatch):
+    backend, folder = jordan
+    subject = backend.subjects[folder]
+    subject.facts.clear()
+    opened = []
+    monkeypatch.setattr(workspace.webbrowser, "open", lambda url, **kwargs: opened.append(url))
+    app = Sn00pApp(backend=backend, subject_dir=folder)
+    async with app.run_test(size=(46, 32)) as pilot:
+        screen = app.screen
+        assert PROFILE_EMPTY in str(screen.query_one("#profile-empty", Static).render())
+        await pilot.press("down", "right", "down", "y", "up", "left", "down")
+        assert screen.focused.id == "profile"
+        assert ["Names", "Jordan Lee", "https://github.com/jlee_dev"] in rows(app, "profile")
+        photos = account("https://photos.example/jordan", [], image=["https://photos.example/j.png"])
+        subject.findings.append(photos)
+        subject.verdicts[photos.id] = "confirmed"
+        screen.reload()
+        index = next(index for index, row in enumerate(rows(app, "profile")) if row[0] == "Photos")
+        screen.query_one("#profile", DataTable).move_cursor(row=index, column=1)
+        await pilot.press("o")
+        assert opened == ["https://photos.example/j.png"]
+
+
+@pytest.mark.asyncio
+async def test_web_toggle_waits_for_launch_and_stops_on_second_key_and_exit(jordan, monkeypatch):
+    backend, folder = jordan
+    launched, stopped, opened, notices = [], [], [], []
+    launch = "http://127.0.0.1:8567/?token=fake-secret"
+    monkeypatch.setattr("sn00p.tools._windows_job.process_job", lambda pid: nullcontext())
+
+    async def spawn(*argv, **kwargs):
+        async def wait():
+            return 0
+
+        process = SimpleNamespace(pid=123, stdout=asyncio.StreamReader(), returncode=None, wait=wait)
+        launched.append((argv, process))
+        return process
+
+    async def kill(process, job):
+        stopped.append(process)
+        process.returncode = 0
+        process.stdout.feed_eof()
+
+    monkeypatch.setattr(web.asyncio, "create_subprocess_exec", spawn)
+    monkeypatch.setattr(web, "_kill_process_tree", kill)
+    def open_browser(url, **kwargs):
+        opened.append(url)
+        return True
+
+    monkeypatch.setattr(workspace.webbrowser, "open", open_browser)
+
+    app = Sn00pApp(backend=backend, subject_dir=folder)
+    async with app.run_test(size=(120, 40)) as pilot:
+        monkeypatch.setattr(app.screen, "notify", lambda message, **kwargs: notices.append(message))
+        await pilot.press("w")
+        assert len(launched) == 1 and not opened
+        args, first = launched[0]
+        assert args == (sys.executable, "-m", "sn00p", "tui", "--web", "--subject", str(folder))
+        first.stdout.feed_data(f"other output\n  {launch}\n".encode())
+        await app.workers.wait_for_complete()
+        assert opened == [launch]
+        assert notices[-1] == "web workspace at http://127.0.0.1:8567/ · press w again to stop"
+        await pilot.press("w")
+        await app.workers.wait_for_complete()
+        assert stopped == [first]
+        await pilot.press("w")
+        second = launched[1][1]
+        second.stdout.feed_data(f"{launch}\n".encode())
+        await app.workers.wait_for_complete()
+        second.returncode = 0
+    assert stopped == [first, second]
+
+
+@pytest.mark.asyncio
+async def test_subject_refresh_picks_up_external_changes(jordan):
+    backend, folder = jordan
+    folder.mkdir()
+    (folder / "subject.json").touch()
+    app = Sn00pApp(backend=backend, subject_dir=folder)
+    async with app.run_test() as pilot:
+        await pilot.press("down", "down", "down", "down", "right", "down", "down")
+        screen = app.screen
+        selected = screen.cursor_key("findings")
+        assert selected == finding_id("account", "https://reddit.com/user/jlee_dev")
+        subject = backend.subjects[folder]
+        backend.subjects[folder] = replace(
+            subject, label="Changed in the browser",
+            findings=[*subject.findings, account("https://example.net/jlee_dev", ["f3"])],
+        )
+        pending = folder / "subject.new"
+        pending.write_text("changed", encoding="utf-8")
+        pending.replace(folder / "subject.json")
+        await pilot.pause(2.1)
+        assert "Changed in the browser" in str(screen.query_one("#bar", Static).render())
+        assert screen.cursor_key("findings") == selected

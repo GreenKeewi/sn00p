@@ -20,13 +20,9 @@ def web_command(subject_dir: Path | None) -> str:
 
 def run_tui(subject_dir: Path | None = None, web: bool = False, port: int = 8566) -> None:
     if web:
-        from sn00p.tui.web import LocalServer
+        from sn00p.tui.web import serve_local
 
-        server = LocalServer(web_command(subject_dir), port=port)
-        print("sn00p is running in your browser. Open this link (it only works on this computer):")
-        print(f"  {server.launch_url}")
-        print("Ctrl+C stops it.")
-        server.serve()
+        serve_local(web_command(subject_dir), port)
         return
 
     from sn00p.tui.app import Sn00pApp
