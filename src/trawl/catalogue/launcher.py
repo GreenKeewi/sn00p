@@ -63,6 +63,8 @@ def links_for(
         if host and "domain" in kinds and (kind not in kinds or kind not in templates):
             kind, value = "domain", host
         template = templates.get(kind)
+        if kind == "crypto" and (entry.input or "").startswith("Ethereum address") and not value.startswith("0x"):
+            template = None
         url = template.replace("{value}", quote(value, safe="")) if template else entry.url
         filled = bool(template and "{value}" in template and _web_url(url))
         if not filled:

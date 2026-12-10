@@ -103,3 +103,18 @@ def test_launcher_skips_non_web_urls():
     bookmarklet = replace(GITHUB, url="javascript:void(0)")
 
     assert links_for(detect("torvalds"), [bookmarklet], [], LinkFilters()) == []
+
+def test_ethereum_template_keeps_homepage_for_bitcoin():
+    explorer = replace(
+        GITHUB, name="Etherscan", url="https://etherscan.io/",
+        category_path=("Blockchain & Cryptocurrency",), input="Ethereum address",
+    )
+    template = replace(
+        TEMPLATE, match_url=explorer.url, query_template={"crypto": explorer.url + "address/{value}"},
+    )
+    target = detect("bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq")
+
+    [link] = links_for(target, [explorer], [template], LinkFilters())
+
+    assert not link.filled
+    assert link.url == explorer.url

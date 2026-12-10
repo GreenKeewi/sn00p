@@ -1,1 +1,678 @@
-[]
+# Verification records one GET per template on 2026-12-09 with the public seed values.
+# Redirects were not followed. A response does not establish that a result exists.
+- extra:
+    name: GitHub profile
+    url: https://github.com/
+    category_path:
+    - Username
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: username
+  query_template:
+    username: https://github.com/{value}
+  credit_author: GitHub
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: GitHub user search
+    url: https://github.com/
+    category_path:
+    - Username
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: username
+  query_template:
+    username: https://github.com/search?type=users&q={value}
+  credit_author: GitHub
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: GitLab profile
+    url: https://gitlab.com/
+    category_path:
+    - Username
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: username
+  query_template:
+    username: https://gitlab.com/{value}
+  credit_author: GitLab
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: GitLab public projects
+    url: https://gitlab.com/
+    category_path:
+    - Username
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: username
+  query_template:
+    username: https://gitlab.com/explore/projects?name={value}
+  credit_author: GitLab
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- match_url: https://keybase.io/
+  query_template:
+    username: https://keybase.io/{value}
+  credit_author: Keybase
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Launchpad profile
+    url: https://launchpad.net/
+    category_path:
+    - Username
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: username
+  query_template:
+    username: https://launchpad.net/~{value}
+  credit_author: Canonical
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Kernel.org author search
+    url: https://git.kernel.org/
+    category_path:
+    - Username
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: username
+  query_template:
+    username: https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/log/?qt=author&q={value}
+  credit_author: kernel.org
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Codeberg user search
+    url: https://codeberg.org/
+    category_path:
+    - Username
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: username
+  query_template:
+    username: https://codeberg.org/explore/users?q={value}
+  credit_author: Codeberg e.V.
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Hacker News profile
+    url: https://news.ycombinator.com/
+    category_path:
+    - Username
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: username
+  query_template:
+    username: https://news.ycombinator.com/user?id={value}
+  credit_author: Y Combinator
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Hacker News search
+    url: https://hn.algolia.com/
+    category_path:
+    - Username
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: username
+  query_template:
+    username: https://hn.algolia.com/?q={value}
+  credit_author: Algolia
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Lobsters profile
+    url: https://lobste.rs/
+    category_path:
+    - Username
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: username
+  query_template:
+    username: https://lobste.rs/u/{value}
+  credit_author: Lobsters
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: PyPI user profile
+    url: https://pypi.org/
+    category_path:
+    - Username
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: username
+  query_template:
+    username: https://pypi.org/user/{value}/
+  credit_author: Python Software Foundation
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Gitea users
+    url: https://gitea.com/
+    category_path:
+    - Username
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: username
+  query_template:
+    username: https://gitea.com/explore/users?q={value}
+  credit_author: Gitea
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Docker Hub search
+    url: https://hub.docker.com/
+    category_path:
+    - Username
+    - Overlay
+    status: live
+    pricing: freemium
+    registration: false
+    opsec: passive
+    input: username
+  query_template:
+    username: https://hub.docker.com/search?q={value}
+  credit_author: Docker
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Repo search on Sourcegraph
+    url: https://sourcegraph.com/
+    category_path:
+    - Username
+    - Overlay
+    status: live
+    pricing: freemium
+    registration: false
+    opsec: passive
+    input: username
+  query_template:
+    username: https://sourcegraph.com/search?q=repo:{value}
+  credit_author: Sourcegraph
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Google exact email search
+    url: https://www.google.com/
+    category_path:
+    - Email Address
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: email
+  query_template:
+    email: https://www.google.com/search?q=%22{value}%22
+  credit_author: Google
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Bing exact email search
+    url: https://www.bing.com/
+    category_path:
+    - Email Address
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: email
+  query_template:
+    email: https://www.bing.com/search?q=%22{value}%22
+  credit_author: Microsoft
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Google exact phone search
+    url: https://www.google.com/
+    category_path:
+    - Telephone Numbers
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: phone
+  query_template:
+    phone: https://www.google.com/search?q=%22{value}%22
+  credit_author: Google
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Bing exact phone search
+    url: https://www.bing.com/
+    category_path:
+    - Telephone Numbers
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: phone
+  query_template:
+    phone: https://www.bing.com/search?q=%22{value}%22
+  credit_author: Microsoft
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- match_url: https://crt.sh/?
+  query_template:
+    domain: https://crt.sh/?q={value}
+  credit_author: Sectigo
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Certificate Transparency search
+    url: https://certspotter.com/
+    category_path:
+    - Domain Name
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: domain
+  query_template:
+    domain: https://api.certspotter.com/v1/issuances?domain={value}&include_subdomains=true
+  credit_author: SSLMate
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Google Public DNS
+    url: https://dns.google/
+    category_path:
+    - Domain Name
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: domain
+  query_template:
+    domain: https://dns.google/resolve?name={value}&type=A
+  credit_author: Google
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: RDAP Bootstrap Service
+    url: https://www.arin.net/resources/registry/whois/rdap/
+    category_path:
+    - Domain Name
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: domain
+  query_template:
+    domain: https://rdap.arin.net/bootstrap/domain/{value}
+  credit_author: ARIN
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- match_url: https://who.is/
+  query_template:
+    domain: https://who.is/whois/{value}
+  credit_author: Who.is
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: ICANN lookup
+    url: https://lookup.icann.org/
+    category_path:
+    - Domain Name
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: domain
+  query_template:
+    domain: https://lookup.icann.org/en/lookup?name={value}
+  credit_author: ICANN
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: VirusTotal public domain report
+    url: https://www.virustotal.com/
+    category_path:
+    - Domain Name
+    - Overlay
+    status: live
+    pricing: freemium
+    registration: false
+    opsec: passive
+    input: domain
+  query_template:
+    domain: https://www.virustotal.com/gui/domain/{value}
+  credit_author: VirusTotal
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: RapidDNS historical subdomains
+    url: https://rapiddns.io/
+    category_path:
+    - Domain Name
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: domain
+  query_template:
+    domain: https://rapiddns.io/subdomain/{value}
+  credit_author: RapidDNS
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Google Transparency Report
+    url: https://transparencyreport.google.com/
+    category_path:
+    - Domain Name
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: domain
+  query_template:
+    domain: https://transparencyreport.google.com/safe-browsing/search?url={value}
+  credit_author: Google
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: ARIN RDAP IP registration
+    url: https://www.arin.net/
+    category_path:
+    - IP & MAC Address
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: ip
+  query_template:
+    ip: https://rdap.arin.net/registry/ip/{value}
+  credit_author: ARIN
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: RIPEstat network information
+    url: https://stat.ripe.net/
+    category_path:
+    - IP & MAC Address
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: ip
+  query_template:
+    ip: https://stat.ripe.net/{value}
+  credit_author: RIPE NCC
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: RIPEstat prefix data
+    url: https://stat.ripe.net/
+    category_path:
+    - IP & MAC Address
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: ip
+  query_template:
+    ip: https://stat.ripe.net/data/network-info/data.json?resource={value}
+  credit_author: RIPE NCC
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: IPinfo public IP lookup
+    url: https://ipinfo.io/
+    category_path:
+    - IP & MAC Address
+    - Overlay
+    status: live
+    pricing: freemium
+    registration: false
+    opsec: passive
+    input: ip
+  query_template:
+    ip: https://ipinfo.io/{value}
+  credit_author: IPinfo
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- match_url: https://bgp.he.net/
+  query_template:
+    ip: https://bgp.he.net/ip/{value}
+  credit_author: Hurricane Electric
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: IP2Location demo
+    url: https://www.ip2location.com/
+    category_path:
+    - IP & MAC Address
+    - Overlay
+    status: live
+    pricing: freemium
+    registration: false
+    opsec: passive
+    input: ip
+  query_template:
+    ip: https://www.ip2location.com/demo/{value}
+  credit_author: IP2Location
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: IPWHOIS IP lookup
+    url: https://ipwhois.io/
+    category_path:
+    - IP & MAC Address
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: ip
+  query_template:
+    ip: https://ipwho.is/{value}
+  credit_author: IPWHOIS
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- match_url: https://web.archive.org/
+  query_template:
+    url: https://web.archive.org/web/*/{value}
+  credit_author: Internet Archive
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Wayback availability API
+    url: https://archive.org/
+    category_path:
+    - Archives
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: url
+  query_template:
+    url: https://archive.org/wayback/available?url={value}
+  credit_author: Internet Archive
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Memento archive search
+    url: https://arquivo.pt/
+    category_path:
+    - Archives
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: url
+  query_template:
+    url: https://arquivo.pt/textsearch?versionHistory={value}
+  credit_author: Arquivo.pt
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Arquivo.pt captures
+    url: https://arquivo.pt/
+    category_path:
+    - Archives
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: url
+  query_template:
+    url: https://arquivo.pt/wayback/cdx?url={value}&output=json
+  credit_author: Arquivo.pt
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- match_url: https://etherscan.io/
+  query_template:
+    crypto: https://etherscan.io/address/{value}
+  credit_author: Etherscan
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Ethereum Blockscout
+    url: https://eth.blockscout.com/
+    category_path:
+    - Blockchain & Cryptocurrency
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: Ethereum address
+  query_template:
+    crypto: https://eth.blockscout.com/address/{value}
+  credit_author: Blockscout
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Ethplorer
+    url: https://ethplorer.io/
+    category_path:
+    - Blockchain & Cryptocurrency
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: Ethereum address
+  query_template:
+    crypto: https://ethplorer.io/address/{value}
+  credit_author: Ethplorer
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: DeBank address page
+    url: https://debank.com/
+    category_path:
+    - Blockchain & Cryptocurrency
+    - Overlay
+    status: live
+    pricing: freemium
+    registration: false
+    opsec: passive
+    input: Ethereum address
+  query_template:
+    crypto: https://debank.com/profile/{value}
+  credit_author: DeBank
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: OKLink Ethereum address
+    url: https://www.oklink.com/
+    category_path:
+    - Blockchain & Cryptocurrency
+    - Overlay
+    status: live
+    pricing: freemium
+    registration: false
+    opsec: passive
+    input: Ethereum address
+  query_template:
+    crypto: https://www.oklink.com/eth/address/{value}
+  credit_author: OKLink
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Zerion address overview
+    url: https://zerion.io/
+    category_path:
+    - Blockchain & Cryptocurrency
+    - Overlay
+    status: live
+    pricing: freemium
+    registration: false
+    opsec: passive
+    input: Ethereum address
+  query_template:
+    crypto: https://app.zerion.io/{value}/overview
+  credit_author: Zerion
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
+- extra:
+    name: Blockscout Ethereum records API
+    url: https://eth.blockscout.com/
+    category_path:
+    - Blockchain & Cryptocurrency
+    - Overlay
+    status: live
+    pricing: free
+    registration: false
+    opsec: passive
+    input: Ethereum address
+  query_template:
+    crypto: https://eth.blockscout.com/api/v2/addresses/{value}
+  credit_author: Blockscout
+  credit_license: Service terms apply (license not listed)
+  verified: '2026-12-09'
