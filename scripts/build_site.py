@@ -93,6 +93,14 @@ def build(out: Path) -> list[Path]:
     (out / "images").mkdir(exist_ok=True)
     shutil.copyfile(ROOT / "docs" / "images" / "tui.png", out / "images" / "tui.png")
     (out / ".nojekyll").write_text("", encoding="utf-8")
+    # Short install URLs: sn00p.harshs.dev/install.sh and /install.ps1, served as plain text.
+    for name in ("install.sh", "install.ps1"):
+        shutil.copyfile(ROOT / "install" / name, out / name)
+    (out / "_headers").write_text(
+        "/install.sh\n  Content-Type: text/plain; charset=utf-8\n  Cache-Control: no-cache\n"
+        "/install.ps1\n  Content-Type: text/plain; charset=utf-8\n  Cache-Control: no-cache\n",
+        encoding="utf-8",
+    )
     return written
 
 

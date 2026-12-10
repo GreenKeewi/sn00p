@@ -25,13 +25,13 @@ choose a different source.
 **Windows (PowerShell)**
 
 ```powershell
-irm https://raw.githubusercontent.com/GreenKeewi/sn00p/main/install/install.ps1 | iex
+irm https://sn00p.harshs.dev/install.ps1 | iex
 ```
 
 **macOS / Linux**
 
 ```sh
-curl -LsSf https://raw.githubusercontent.com/GreenKeewi/sn00p/main/install/install.sh | sh
+curl -LsSf https://sn00p.harshs.dev/install.sh | sh
 ```
 
 If you already use uv or pipx: `uv tool install git+https://github.com/GreenKeewi/sn00p` or

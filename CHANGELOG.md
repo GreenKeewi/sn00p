@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 - 2026-12-10
+
+- Delete subjects: press d on the subject list, or run `sn00p subject delete`. It asks first and moves the folder to the trash.
+- The theme you pick with ^p is remembered between sessions (`sn00p config set theme <name>` also works).
+- Shorter install commands: `irm https://sn00p.harshs.dev/install.ps1 | iex` and `curl -LsSf https://sn00p.harshs.dev/install.sh | sh`.
+
 ## 0.1.0 - 2026-12-10
 
 - First release, for Windows, macOS and Linux.
