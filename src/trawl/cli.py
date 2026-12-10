@@ -28,6 +28,7 @@ from trawl.config import Config, api_key_names, delete_api_key, get_api_key, set
 from trawl.detect import detect
 from trawl.leads import leads_for
 from trawl.models import LauncherLink, Subject, Target
+from trawl.paths import default_cases_dir
 from trawl.proxy import ProxySettings, parse_proxy
 from trawl.report.render import available_credits, credits_for
 from trawl.scoring import _LEVEL_ORDER, score_finding
@@ -76,7 +77,9 @@ def tui_command(
     subject: Annotated[Path | None, typer.Option("--subject")] = None,
 ) -> None:
     """Open the subject workspace."""
-    typer.echo("TUI coming soon")
+    from trawl.tui import run_tui
+
+    run_tui(subject_dir=subject, web=web)
 
 
 def _names(csv: str) -> set[str]:
@@ -201,8 +204,6 @@ def one_shot(
     console = Console()
     interrupted = False
     try:
-        if active:
-            raise ValueError(engine._ACTIVE_ERROR)
         detected = detect(target, forced, region)
         if not detected.value:
             raise ValueError("target must not be empty")
@@ -211,13 +212,13 @@ def one_shot(
             raise ValueError("--format must contain html, json, or md")
         config = Config.load()
         proxy = parse_proxy(proxy_url) if proxy_url is not None else ProxySettings(config.proxy)
-        opts = engine.EngineOptions(None, None if only is None else _names(only), _names(skip), proxy, config.concurrency)
+        opts = engine.EngineOptions(True if active else None, None if only is None else _names(only), _names(skip), proxy, config.concurrency)
+        if active:
+            typer.echo("Active mode: some checks contact the target directly, and the target may notice.", err=True)
         if subject is None:
-            _, subject_dir = create_subject(detected.value, out or config.cases_dir or Path("trawl-cases"))
+            _, subject_dir = create_subject(detected.value, out or config.cases_dir or default_cases_dir())
         else:
             subject_dir = subject
-            if load_subject(subject_dir).active:
-                raise ValueError(engine._ACTIVE_ERROR)
         subject_dir = subject_dir.absolute()
         fact = engine._add_fact(subject_dir, detected.kind, detected.value, region, formats=formats)
         if detected.hint:

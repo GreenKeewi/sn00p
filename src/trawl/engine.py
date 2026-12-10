@@ -16,7 +16,6 @@ from trawl.tools.manifest import ToolManifest, load_manifests
 from trawl.tools.runner import RunEvent, RunHandle, RunOptions, plan_run, run_tools
 
 _REPORT_FORMATS = {"html", "json", "md"}
-_ACTIVE_ERROR = "Active tool modes are unavailable in the subject workflow."
 
 
 @dataclass(frozen=True)
@@ -107,9 +106,9 @@ async def _run_fact(
     install_missing: Callable[[list[ToolManifest]], bool] | None = None,
 ) -> RunRecord:
     subject = load_subject(subject_dir)
+    # Active modes (they contact the target directly) run only when the user turned them on:
+    # `--active` for one CLI run, or the subject's Active toggle (confirmed in the TUI).
     active = subject.active if opts.active is None else opts.active
-    if active:
-        raise ValueError(_ACTIVE_ERROR)
     fact = next((fact for fact in subject.facts if fact.id == fact_id), None)
     if fact is None:
         raise ValueError(f"unknown fact {fact_id!r}")
@@ -121,7 +120,7 @@ async def _run_fact(
     out_dir = Path("runs") / run_id
     raw_dir = out_dir / "raw"
     (subject_dir / raw_dir).mkdir(parents=True)
-    run_options = RunOptions(False, opts.only, opts.skip, opts.proxy, opts.concurrency, subject_dir / out_dir)
+    run_options = RunOptions(active, opts.only, opts.skip, opts.proxy, opts.concurrency, subject_dir / out_dir)
     target = Target(fact.kind, fact.value, fact.value)
     manifests = load_manifests()
     planned, statuses = plan_run(target, manifests, run_options)

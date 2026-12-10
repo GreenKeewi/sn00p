@@ -44,7 +44,7 @@ def test_one_shot_cli_creates_subject_folder(invoke, tmp_path):
     result = invoke("torvalds")
 
     assert result.exit_code == 0, result.output
-    directory = tmp_path / "trawl-cases" / "torvalds"
+    directory = tmp_path / "home" / "cases" / "torvalds"
     assert load_subject(directory).facts[0].kind == "username"
     assert {path.suffix for path in directory.glob("report.*")} == {".html", ".md", ".json"}
     assert "see report for all" in result.output
@@ -61,7 +61,7 @@ def test_links_use_the_available_width_in_narrow_terminals(capsys):
 
 def test_cli_subject_flag_appends_fact(invoke, tmp_path):
     assert invoke("Jordan Lee").exit_code == 0
-    directory = tmp_path / "trawl-cases" / "jordan-lee"
+    directory = tmp_path / "home" / "cases" / "jordan-lee"
     result = invoke("--subject", str(directory), "j@lee.dev")
 
     assert result.exit_code == 0, result.output
@@ -77,10 +77,13 @@ def test_cli_routes_subcommands_vs_target(invoke, tmp_path, monkeypatch):
     assert invoke("tools", "list").exit_code == 0
     assert "OSINT Framework" in invoke("credits").output
     assert "concurrency" in invoke("config", "get").output
-    assert invoke("tui", "--web", "--subject", str(tmp_path)).output.strip() == "TUI coming soon"
-    assert invoke().output.strip() == "TUI coming soon"
+    launched = []
+    monkeypatch.setattr("trawl.tui.run_tui", lambda subject_dir=None, web=False: launched.append((subject_dir, web)))
+    assert invoke("tui", "--web", "--subject", str(tmp_path)).exit_code == 0
+    assert invoke().exit_code == 0
+    assert launched == [(tmp_path, True), (None, False)]
     assert invoke("--", "tools").exit_code == 0
-    assert load_subject(tmp_path / "trawl-cases" / "tools").label == "tools"
+    assert load_subject(tmp_path / "home" / "cases" / "tools").label == "tools"
 
 
 def test_non_tty_does_not_prompt(invoke, fake_manifest, monkeypatch):
@@ -118,7 +121,7 @@ def test_yes_installs_and_runs_with_configured_proxy(invoke, fake_manifest, monk
 
     assert result.exit_code == 0, result.output
     assert installed == [("sample", "socks5://localhost:9050")]
-    directory = tmp_path / "trawl-cases" / "torvalds"
+    directory = tmp_path / "home" / "cases" / "torvalds"
     assert [path.name for path in directory.glob("report.*")] == ["report.json"]
     assert load_subject(directory).runs[0].statuses[0].state == "ok"
 
@@ -149,7 +152,7 @@ def test_interrupt_writes_partial_report(invoke, fake_manifest, monkeypatch, tmp
     result = invoke("jlee")
 
     assert result.exit_code == 130, result.output
-    directory = tmp_path / "trawl-cases" / "jlee"
+    directory = tmp_path / "home" / "cases" / "jlee"
     subject = load_subject(directory)
     assert subject.runs[0].interrupted
     assert {status.state for status in subject.runs[0].statuses} == {"ok", "interrupted"}

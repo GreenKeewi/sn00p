@@ -109,11 +109,14 @@ def test_set_verdict_persists(subject_dir):
     assert not json.loads((subject_dir / "report.json").read_bytes())["findings"]
 
 
-def test_active_mode_is_rejected(subject_dir):
+def test_active_mode_follows_subject_toggle_and_override(subject_dir, monkeypatch):
+    seen = []
+    real_plan = engine.plan_run
+    monkeypatch.setattr(engine, "plan_run", lambda target, manifests, opts: (seen.append(opts.active), real_plan(target, manifests, opts))[1])
     fact = engine.add_fact(subject_dir, "domain", "example.com")
-    engine.update_subject(subject_dir, lambda subject: setattr(subject, "active", True))
 
-    with pytest.raises(ValueError, match="Active"):
-        asyncio.run(engine.run_fact(subject_dir, fact.id, OPTIONS, lambda _: None))
-    run = asyncio.run(engine.run_fact(subject_dir, fact.id, replace(OPTIONS, active=False), lambda _: None))
-    assert not run.interrupted
+    asyncio.run(engine.run_fact(subject_dir, fact.id, OPTIONS, lambda _: None))
+    engine.update_subject(subject_dir, lambda subject: setattr(subject, "active", True))
+    asyncio.run(engine.run_fact(subject_dir, fact.id, OPTIONS, lambda _: None))
+    asyncio.run(engine.run_fact(subject_dir, fact.id, replace(OPTIONS, active=False), lambda _: None))
+    assert seen == [False, True, False]
