@@ -140,3 +140,28 @@ def test_report_omits_rejected_and_orders_confirmed_first(tmp_path):
     assert [finding["id"] for finding in data["findings"]] == [confirmed.id, pending.id]
     assert data["findings"][0]["verdict"] == "confirmed"
     assert rejected.id not in data["verdicts"]
+
+
+def test_reports_sort_unreviewed_by_match_level_and_include_reasons(tmp_path):
+    subject = _subject()
+    subject.facts.extend([
+        Fact("name", "name", "Jordan Lee", "user", None, subject.created_at),
+        Fact("email", "email", "jordan@example.com", "user", None, subject.created_at),
+    ])
+    weak = subject.findings[0]
+    weak.seed_facts = ["first"]
+    strong = Finding("account", "Corroborated profile", None, 0.5, [], None,
+                     attributes={"name": ["Jordan Lee"], "emails": ["jordan@example.com"]})
+    subject.findings.append(strong)
+
+    paths = write_subject_report(subject, tmp_path, {"html", "json", "md"})
+
+    for kind in ("html", "md"):
+        content = paths[kind].read_text(encoding="utf-8").split("Findings", 1)[1]
+        assert content.index(strong.value) < content.index(weak.value)
+        for text in ("strong", "unverified", "name matches", "email matches", "only shares the username"):
+            assert text in content
+    data = json.loads(paths["json"].read_bytes())
+    assert [(finding["level"], finding["reasons"]) for finding in data["findings"]] == [
+        ("strong", ["name matches", "email matches"]), ("unverified", ["only shares the username"]),
+    ]

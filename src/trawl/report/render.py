@@ -12,6 +12,7 @@ from trawl.catalogue.framework import _decode
 from trawl.catalogue.launcher import LinkFilters, is_web_url, links_for
 from trawl.catalogue.overlay import OverlayEntry, load_overlay
 from trawl.models import Credit, LauncherLink, Subject, Target
+from trawl.scoring import _LEVEL_ORDER, score_finding
 from trawl.tools.manifest import ToolManifest, load_manifests
 
 _FRAMEWORK_CREDIT = Credit(
@@ -133,8 +134,9 @@ def write_subject_report(subject: Subject, dir: Path, formats: set[str]) -> dict
     for finding in subject.findings:
         verdict = subject.verdicts.get(finding.id, "unreviewed")
         if verdict != "rejected":
-            findings.append(dict(asdict(finding), verdict=verdict, level="unverified", reasons=[]))
-    findings.sort(key=lambda finding: finding["verdict"] != "confirmed")
+            match = score_finding(finding, subject)
+            findings.append(dict(asdict(finding), **asdict(match), verdict=verdict))
+    findings.sort(key=lambda finding: (finding["verdict"] != "confirmed", _LEVEL_ORDER[finding["level"]]))
 
     dir.mkdir(parents=True, exist_ok=True)
     paths = {}

@@ -10,8 +10,10 @@ from uuid import uuid4
 from filelock import FileLock
 
 from trawl import __version__
+from trawl.leads import Lead, _lead_target
 from trawl.models import Fact, Finding, RunRecord, Subject, ToolStatus
 from trawl.paths import _WINDOWS_RESERVED, atomic_write
+from trawl.scoring import _normalized_value
 
 SUBJECT_FILE = "subject.json"
 _SCHEMA_VERSION = 1
@@ -125,3 +127,24 @@ def list_subjects(cases_dir: Path) -> list[SubjectSummary]:
         except (OSError, ValueError, KeyError, TypeError, RecursionError):
             continue
     return sorted(summaries, key=lambda summary: (-summary.updated_at.timestamp(), summary.dir.name))
+
+
+def add_lead(subject_dir: Path, lead: Lead) -> Fact:
+    validated = _lead_target(lead.kind, lead.value)
+    if validated is None:
+        raise ValueError(f"Invalid {lead.kind} lead")
+    target, normalized = validated
+    fact = Fact(uuid4().hex[:8], target.kind, target.value, "lead", lead.from_finding, datetime.now(timezone.utc))
+
+    def append(subject: Subject) -> None:
+        nonlocal fact
+        if subject.verdicts.get(lead.from_finding) == "rejected":
+            raise ValueError("The finding that produced this lead was rejected")
+        for existing in subject.facts:
+            if existing.kind == lead.kind and _normalized_value(existing.kind, existing.value) == normalized:
+                fact = existing
+                return
+        subject.facts.append(fact)
+
+    update_subject(subject_dir, append)
+    return fact
