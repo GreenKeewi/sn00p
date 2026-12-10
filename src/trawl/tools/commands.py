@@ -56,8 +56,8 @@ def tools_list(ctx: typer.Context) -> None:
         typer.echo("No tool manifests available.")
         return
     table = Table(box=None, pad_edge=False, collapse_padding=True)
-    for title in ("name", "kinds", "opsec", "installed", "pinned", "supported", "maintained"):
-        table.add_column(title, overflow="fold", no_wrap=title in {"installed", "pinned", "supported", "maintained"})
+    for title in ("name", "kinds", "opsec", "installed", "pinned", "supported", "maintained", "proxy"):
+        table.add_column(title, overflow="fold", no_wrap=title in {"installed", "pinned", "supported", "maintained", "proxy"})
     for manifest in manifests.values():
         kinds = ", ".join(sorted({kind for mode in manifest.modes for kind in mode.target_kinds}))
         opsec = ", ".join(sorted({mode.opsec for mode in manifest.modes}, reverse=True))
@@ -65,6 +65,7 @@ def tools_list(ctx: typer.Context) -> None:
             Text(manifest.name), Text(kinds), Text(opsec), Text(installed_version(manifest) or "—"),
             Text(manifest.version), Text("yes" if is_supported(manifest) else "no"),
             Text("yes" if manifest.maintained else "no"),
+            Text(manifest.proxy),
         )
     console = Console()
     console.print(table)
