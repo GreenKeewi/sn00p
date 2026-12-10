@@ -21,7 +21,7 @@ from rich.table import Table
 from rich.text import Text
 from typer.core import TyperGroup
 
-from sn00p import __version__, engine
+from sn00p import __version__, engine, updates
 from sn00p.catalogue.framework import _decode, load_framework
 from sn00p.catalogue.launcher import LinkFilters, links_for
 from sn00p.catalogue.overlay import load_overlay
@@ -270,6 +270,8 @@ def one_shot(
     console.print(f"Credits: {tool_count} tools, {site_count} sites — see report or sn00p credits")
     if interrupted:
         raise typer.Exit(130)
+    if proxy.url is None and (notice := updates.cached_notice()):
+        Console(stderr=True).print(Text(notice, style="dim"))
 
 
 def _print_links(links: list[LauncherLink], show_all: bool, console: Console | None = None) -> None:
@@ -394,6 +396,7 @@ def config_get() -> None:
         if config.cases_dir is not None:
             typer.echo("cases_dir = " + json.dumps(str(config.cases_dir), ensure_ascii=False))
         typer.echo(f"concurrency = {config.concurrency}")
+        typer.echo(f"update_check = {'on' if config.update_check else 'off'}")
         for name in api_key_names():
             secret = get_api_key(name)
             if secret is not None:

@@ -23,6 +23,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 def invoke(tmp_path, monkeypatch):
     monkeypatch.setenv("SN00P_HOME", str(tmp_path / "home"))
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cli.updates, "cached_notice", lambda: None)
     return lambda *args: CliRunner().invoke(cli.app, list(args), terminal_width=120)
 
 
@@ -49,6 +50,18 @@ def test_one_shot_cli_creates_subject_folder(invoke, tmp_path):
     assert {path.suffix for path in directory.glob("report.*")} == {".html", ".md", ".json"}
     assert "see report for all" in result.output
     assert "Credits:" in result.output
+
+
+def test_one_shot_update_notice_goes_to_stderr_and_respects_run_proxy(invoke, monkeypatch):
+    notice = "sn00p 0.2.0 is out · run sn00p update"
+    monkeypatch.setattr(cli.updates, "cached_notice", lambda: notice)
+    result = invoke("Jordan Lee")
+    assert result.exit_code == 0
+    assert notice not in result.stdout
+    assert notice in result.stderr
+    result = invoke("Jordan Lee", "--proxy", "http://localhost:8080")
+    assert result.exit_code == 0
+    assert notice not in result.stderr
 
 
 def test_links_use_the_available_width_in_narrow_terminals(capsys):
