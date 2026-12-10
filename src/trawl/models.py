@@ -1,5 +1,6 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
+from hashlib import sha1
 from typing import Literal
 
 
@@ -27,6 +28,18 @@ class LauncherLink:
     description: str | None
 
 
+def _normalized(kind: str, value: str) -> str:
+    if kind in {"email", "domain", "username"}:
+        return value.lower()
+    if kind in {"url", "account"}:
+        return value.rstrip("/")
+    return value
+
+
+def finding_id(kind: str, value: str) -> str:
+    return sha1((kind + _normalized(kind, value)).encode("utf-8")).hexdigest()[:12]
+
+
 @dataclass(slots=True)
 class Finding:
     kind: str
@@ -35,6 +48,13 @@ class Finding:
     confidence: float
     sources: list[str]
     raw_ref: str | None
+    id: str = ""
+    attributes: dict[str, list[str]] = field(default_factory=dict)
+    seed_facts: list[str] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        if not self.id:
+            self.id = finding_id(self.kind, self.value)
 
 
 @dataclass(slots=True)
@@ -55,14 +75,38 @@ class Credit:
 
 
 @dataclass(slots=True)
-class RunResult:
-    target: Target
+class Fact:
+    id: str
+    kind: str
+    value: str
+    source: Literal["user", "lead"]
+    from_finding: str | None
+    added_at: datetime
+
+
+@dataclass(slots=True)
+class RunRecord:
+    id: str
+    fact_id: str
     started_at: datetime
     finished_at: datetime | None
-    findings: list[Finding]
     statuses: list[ToolStatus]
-    links: list[LauncherLink]
-    suggestions: list[Target]
-    credits: list[Credit]
     proxy_used: bool
     interrupted: bool
+    raw_dir: str
+
+
+Verdict = Literal["unreviewed", "confirmed", "rejected"]
+
+
+@dataclass(slots=True)
+class Subject:
+    id: str
+    label: str
+    created_at: datetime
+    facts: list[Fact]
+    findings: list[Finding]
+    verdicts: dict[str, Verdict]
+    runs: list[RunRecord]
+    active: bool = False
+    schema_version: int = 1

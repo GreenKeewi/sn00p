@@ -1,0 +1,127 @@
+import json
+import re
+import unicodedata
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import uuid4
+
+from filelock import FileLock
+
+from trawl import __version__
+from trawl.models import Fact, Finding, RunRecord, Subject, ToolStatus
+from trawl.paths import _WINDOWS_RESERVED, atomic_write
+
+SUBJECT_FILE = "subject.json"
+_SCHEMA_VERSION = 1
+
+
+class SubjectSchemaError(ValueError):
+    pass
+
+
+@dataclass(slots=True)
+class SubjectSummary:
+    dir: Path
+    label: str
+    fact_count: int
+    finding_count: int
+    updated_at: datetime
+
+
+def _slug(label: str) -> str:
+    folded = unicodedata.normalize("NFKD", label).encode("ascii", "ignore").decode("ascii")
+    slug = re.sub(r"[^a-z0-9._]+", "-", folded.lower()).strip(".-")[:40].rstrip(".-") or "target"
+    stem, separator, extension = slug.partition(".")
+    if stem in _WINDOWS_RESERVED:
+        slug = f"{stem}-t{separator}{extension}"[:40].rstrip(".-")
+    return slug
+
+
+def _save_subject(subject: Subject, path: Path) -> None:
+    data = asdict(subject)
+    data["trawl_version"] = __version__
+    content = json.dumps(data, default=datetime.isoformat, ensure_ascii=False, indent=2)
+    atomic_write(path, (content + "\n").encode("utf-8"))
+
+
+def create_subject(label: str, cases_dir: Path) -> tuple[Subject, Path]:
+    cases_dir.mkdir(parents=True, exist_ok=True)
+    slug = _slug(label)
+    directory = cases_dir / slug
+    number = 2
+    while True:
+        try:
+            directory.mkdir()
+        except FileExistsError:
+            suffix = f"-{number}"
+            directory = cases_dir / (slug[:40 - len(suffix)].rstrip(".-") + suffix)
+            number += 1
+        else:
+            break
+
+    subject = Subject(uuid4().hex[:8], label, datetime.now(timezone.utc), [], [], {}, [])
+    _save_subject(subject, directory / SUBJECT_FILE)
+    return subject, directory
+
+
+def _read_subject(path: Path) -> Subject:
+    data = json.loads(path.read_bytes())
+    if not isinstance(data, dict):
+        raise ValueError(f"Invalid subject file {path}")
+    schema = data.get("schema_version", "unknown")
+    if type(schema) is not int or schema != _SCHEMA_VERSION:
+        version = data.get("trawl_version", "unknown version")
+        raise SubjectSchemaError(f"Subject was made by trawl {version}, schema {schema}. "
+                                 f"This version supports schema {_SCHEMA_VERSION}.")
+    data.pop("trawl_version", None)
+    data["created_at"] = datetime.fromisoformat(data["created_at"])
+    data["facts"] = [Fact(**{**fact, "added_at": datetime.fromisoformat(fact["added_at"])})
+                     for fact in data["facts"]]
+    data["findings"] = [Finding(**finding) for finding in data["findings"]]
+    for run in data["runs"]:
+        run["started_at"] = datetime.fromisoformat(run["started_at"])
+        if run["finished_at"] is not None:
+            run["finished_at"] = datetime.fromisoformat(run["finished_at"])
+        run["statuses"] = [ToolStatus(**status) for status in run["statuses"]]
+    data["runs"] = [RunRecord(**run) for run in data["runs"]]
+    return Subject(**data)
+
+
+def load_subject(dir: Path) -> Subject:
+    path = dir / SUBJECT_FILE
+    if not path.is_file():
+        raise FileNotFoundError(path)
+    # On Windows an open subject.json can prevent replacement by another process.
+    with FileLock(dir / ".lock"):
+        return _read_subject(path)
+
+
+def update_subject(dir: Path, fn: Callable[[Subject], None]) -> Subject:
+    path = dir / SUBJECT_FILE
+    if not path.is_file():
+        raise FileNotFoundError(path)
+    with FileLock(dir / ".lock"):
+        subject = _read_subject(path)
+        fn(subject)
+        _save_subject(subject, path)
+    return subject
+
+
+def list_subjects(cases_dir: Path) -> list[SubjectSummary]:
+    try:
+        directories = list(cases_dir.iterdir())
+    except OSError:
+        return []
+
+    summaries = []
+    for directory in directories:
+        try:
+            subject = load_subject(directory)
+            mtime = (directory / SUBJECT_FILE).stat().st_mtime
+            summaries.append(SubjectSummary(directory, subject.label, len(subject.facts),
+                                            len(subject.findings), datetime.fromtimestamp(mtime, timezone.utc)))
+        except (OSError, ValueError, KeyError, TypeError, RecursionError):
+            continue
+    return sorted(summaries, key=lambda summary: (-summary.updated_at.timestamp(), summary.dir.name))

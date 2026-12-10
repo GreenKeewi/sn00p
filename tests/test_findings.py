@@ -1,4 +1,4 @@
-from trawl.findings import merge_findings, suggest_next
+from trawl.findings import finding_id, merge_findings, suggest_next
 from trawl.models import Finding, Target
 
 
@@ -45,3 +45,31 @@ def test_suggest_next_excludes_self_and_caps_10():
     assert [(item.kind, item.value) for item in suggestions] == [
         ("email", "alice2@example.com"), *[("username", f"user{i}") for i in range(9)]
     ]
+
+
+def test_finding_id_stable_and_case_insensitive_for_email():
+    from hashlib import sha1
+
+    expected = sha1(b"emailalice@example.com").hexdigest()[:12]
+    assert finding_id("email", "ALICE@EXAMPLE.COM") == expected
+    assert _finding("Alice@example.com", "first").id == expected
+    assert _finding("alice@example.com", "second").id == expected
+
+
+def test_merge_unions_attributes_and_seed_facts():
+    first = _finding("https://example.com/jordan/", "first", kind="account")
+    first.attributes = {"emails": ["one@example.com"], "name": ["Jordan Lee"]}
+    first.seed_facts = ["seed1"]
+    second = _finding("https://example.com/jordan", "second", kind="account")
+    second.attributes = {"emails": ["two@example.com", "one@example.com"]}
+    second.seed_facts = ["seed2", "seed1"]
+
+    [finding] = merge_findings([first, second])
+
+    assert finding.id == first.id == second.id
+    assert finding.attributes == {
+        "emails": ["one@example.com", "two@example.com"], "name": ["Jordan Lee"],
+    }
+    assert finding.seed_facts == ["seed1", "seed2"]
+    assert first.attributes["emails"] == ["one@example.com"]
+    assert first.seed_facts == ["seed1"]

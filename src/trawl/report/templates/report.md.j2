@@ -1,47 +1,41 @@
-# trawl case report
+# {{ subject.label | md }}
 
-Target **{{ result.target.raw | md }}** ({{ result.target.kind | md }})
+Created {{ subject.created_at.isoformat() }}
 
-Started {{ result.started_at.isoformat() }}
-{% if result.finished_at %}
-Finished {{ result.finished_at.isoformat() }}
+{% if subject.facts %}
+## Facts
+
+{% for fact in subject.facts %}
+- {{ fact.kind | md }} · {{ fact.value | md }}
+{% endfor %}
 {% endif %}
-{% if result.interrupted %}
-Interrupted
-{% endif %}
-{% if result.proxy_used %}
-Proxy used
-{% endif %}
-{% if result.findings %}
+{% if findings %}
 
 ## Findings
 
-{% for finding in result.findings %}
-- {{ finding.kind | md }} · {{ finding.value | md }} · {{ finding.sources | join(", ") | md }} · Confidence {{ finding.confidence }}{% if finding.url | web_url %} · <{{ finding.url }}>{% endif %}{% if finding.raw_ref %} · Raw output {{ finding.raw_ref | md }}{% endif %}{{ "\n" }}
+{% for finding in findings %}
+- {{ finding.kind | md }} · {{ finding.value | md }} · {{ finding.verdict }} · {{ finding.level }}{% if finding.reasons %} · {{ finding.reasons | join(", ") | md }}{% endif %} · {{ finding.sources | join(", ") | md }} · Confidence {{ finding.confidence }}{% if finding.url | web_url %} · <{{ finding.url }}>{% endif %}{% if finding.raw_ref %} · Raw output {{ finding.raw_ref | md }}{% endif %}{{ "\n" }}
 {% endfor %}
 {% endif %}
-{% if result.statuses %}
+{% if subject.runs %}
 
-## Tool status
+## Run history
 
-{% for status in result.statuses %}
+{% for run in subject.runs %}
+Started {{ run.started_at.isoformat() }}{% if run.finished_at %} · Finished {{ run.finished_at.isoformat() }}{% endif %}{% if run.interrupted %} · Interrupted{% endif %}{% if run.proxy_used %} · Proxy used{% endif %}{{ "\n" }}
+
+{% for status in run.statuses %}
 - {{ status.tool | md }} · {{ status.state }} · {{ status.message | md }} ({{ status.duration_s }} s)
 {% endfor %}
+
+{% endfor %}
 {% endif %}
-{% if result.links %}
+{% if links %}
 
 ## Launcher links
 
-{% for link in result.links %}
+{% for link in links %}
 - {{ link.name | md }}{% if link.url | web_url %} · <{{ link.url }}>{% endif %}{% if link.category_path %} · {{ link.category_path | join(" / ") | md }}{% endif %}{% if link.paste_hint %} · {{ link.paste_hint | md }}{% endif %}{{ "\n" }}
-{% endfor %}
-{% endif %}
-{% if result.suggestions %}
-
-## Suggested targets
-
-{% for target in result.suggestions %}
-- {{ target.kind | md }} · {{ target.value | md }}
 {% endfor %}
 {% endif %}
 

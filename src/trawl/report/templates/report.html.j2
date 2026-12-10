@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>trawl case report</title>
+<title>trawl subject report</title>
 <style>
 body { max-width: 70rem; margin: 2rem auto; padding: 0 1rem; font: 1rem/1.5 system-ui, sans-serif; }
 h1, h2 { line-height: 1.2; }
@@ -14,45 +14,50 @@ th, td { padding: .5rem; text-align: left; vertical-align: top; border-bottom: 1
 </head>
 <body>
 <main>
-<h1>trawl case report</h1>
-<p>Target <strong>{{ result.target.raw }}</strong> ({{ result.target.kind }})</p>
-<p>Started {{ result.started_at.isoformat() }}
-{% if result.finished_at %} · Finished {{ result.finished_at.isoformat() }}{% endif %}
-{% if result.interrupted %} · Interrupted{% endif %}
-{% if result.proxy_used %} · Proxy used{% endif %}</p>
-{% if result.findings %}
+<h1>{{ subject.label }}</h1>
+<p>Created {{ subject.created_at.isoformat() }}</p>
+{% if subject.facts %}
+<h2>Facts</h2>
+<ul>
+{% for fact in subject.facts %}
+<li>{{ fact.kind }} · {{ fact.value }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if findings %}
 <h2>Findings</h2>
 <ul>
-{% for finding in result.findings %}
+{% for finding in findings %}
 <li>{{ finding.kind }} · {% if finding.url | web_url %}<a href="{{ finding.url }}">{{ finding.value }}</a>{% else %}{{ finding.value }}{% endif %}
+· {{ finding.verdict }} · {{ finding.level }}{% if finding.reasons %} · {{ finding.reasons | join(", ") }}{% endif %}
 · {{ finding.sources | join(", ") }} · Confidence {{ finding.confidence }}
 {% if finding.raw_ref %} · Raw output {{ finding.raw_ref }}{% endif %}</li>
 {% endfor %}
 </ul>
 {% endif %}
-{% if result.statuses %}
-<h2>Tool status</h2>
+{% if subject.runs %}
+<h2>Run history</h2>
+{% for run in subject.runs %}
+<p>Started {{ run.started_at.isoformat() }}
+{% if run.finished_at %} · Finished {{ run.finished_at.isoformat() }}{% endif %}
+{% if run.interrupted %} · Interrupted{% endif %}
+{% if run.proxy_used %} · Proxy used{% endif %}</p>
+{% if run.statuses %}
 <ul>
-{% for status in result.statuses %}
+{% for status in run.statuses %}
 <li>{{ status.tool }} · {{ status.state }} · {{ status.message }} ({{ status.duration_s }} s)</li>
 {% endfor %}
 </ul>
 {% endif %}
-{% if result.links %}
+{% endfor %}
+{% endif %}
+{% if links %}
 <h2>Launcher links</h2>
 <ul>
-{% for link in result.links %}
+{% for link in links %}
 <li>{% if link.url | web_url %}<a href="{{ link.url }}">{{ link.name }}</a>{% else %}{{ link.name }}{% endif %}
 {% if link.category_path %} · {{ link.category_path | join(" / ") }}{% endif %}
 {% if link.paste_hint %} · {{ link.paste_hint }}{% endif %}</li>
-{% endfor %}
-</ul>
-{% endif %}
-{% if result.suggestions %}
-<h2>Suggested targets</h2>
-<ul>
-{% for target in result.suggestions %}
-<li>{{ target.kind }} · {{ target.value }}</li>
 {% endfor %}
 </ul>
 {% endif %}
