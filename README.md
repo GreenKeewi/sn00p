@@ -18,9 +18,9 @@ fact, then helps you work out which results are really about them.
 sn00p needs nothing preinstalled. The installer sets up [uv](https://docs.astral.sh/uv/) and a
 private Python, then sn00p.
 
-sn00p isn't published to a package index yet; the installer installs it straight from this
-repository. To install from somewhere else (a fork, a branch, a local folder), set
-`SN00P_SOURCE` to a git URL or a folder path first.
+The installer uses the latest GitHub release tag. It prints a note and uses `main` when
+the release check is unavailable. Set `SN00P_SOURCE` to a git URL or folder path to
+choose a different source.
 
 **Windows (PowerShell)**
 
@@ -41,6 +41,16 @@ Open a new terminal afterwards. The OSINT tools themselves are installed the fir
 fact needs them (sn00p asks first), each in its own folder, so they never touch the rest of
 your system. `sn00p tools install all` installs them up front.
 
+## Update
+
+Run `sn00p update --check` to see the latest release and compare installed tools with
+your current version's pins. Run `sn00p update` to upgrade a uv tool installation and
+review any tools whose pins changed. Use `--yes` to accept those tool reinstalls.
+On Windows, the release installer continues after the current sn00p process exits.
+
+An explicit release check uses the configured proxy. Release installation is skipped while
+a proxy is set. Use `sn00p config set update_check off` to turn off daily update notices.
+
 ## Quick start
 
 ```sh
@@ -58,6 +68,9 @@ In the workspace: `a` adds a fact, `y` / `n` mark a finding as them / not them, 
 Each subject is a folder (in `Documents/sn00p` by default, change it with
 `sn00p config set cases_dir <folder>`). It holds `subject.json`, the raw output of every tool
 run, and `report.html`, `report.md` and `report.json`, which update as you work.
+
+Use `sn00p subject --help` for scripting and agent workflows. The [agent guide](AGENTS.md)
+documents the commands, JSON output, and subject files.
 
 ## Is it the right person?
 

@@ -34,12 +34,15 @@ class Config:
     proxy: str | None = None
     cases_dir: Path | None = None
     concurrency: int = 4
+    update_check: bool = True
 
     def __post_init__(self) -> None:
         if self.proxy is not None:
             parse_proxy(self.proxy)
         if type(self.concurrency) is not int or self.concurrency < 1:
             raise ValueError("concurrency must be a positive integer")
+        if type(self.update_check) is not bool:
+            raise ValueError("update_check must be on or off")
 
     @classmethod
     def load(cls) -> "Config":
@@ -53,6 +56,7 @@ class Config:
             proxy=settings.get("proxy"),
             cases_dir=Path(cases_dir) if cases_dir is not None else None,
             concurrency=settings.get("concurrency", 4),
+            update_check=settings.get("update_check", True),
         )
 
     def save(self) -> None:
@@ -61,6 +65,8 @@ class Config:
             lines.append("proxy = " + json.dumps(self.proxy, ensure_ascii=False))
         if self.cases_dir is not None:
             lines.append("cases_dir = " + json.dumps(str(self.cases_dir), ensure_ascii=False))
+        if not self.update_check:
+            lines.append("update_check = false")
         atomic_write(data_dir() / "config.toml", ("\n".join(lines) + "\n").encode("utf-8"))
 
 
@@ -77,6 +83,10 @@ def update_setting(name: str, value: str | None) -> None:
             except ValueError as error:
                 raise ValueError("concurrency must be a positive integer") from error
             updated = replace(config, concurrency=concurrency)
+        elif name == "update_check":
+            if value not in {None, "on", "off"}:
+                raise ValueError("update_check must be on or off")
+            updated = replace(config, update_check=value != "off")
         else:
             raise ValueError(f"unknown config setting {name!r}")
         updated.save()

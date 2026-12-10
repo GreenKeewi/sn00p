@@ -21,7 +21,7 @@ from rich.table import Table
 from rich.text import Text
 from typer.core import TyperGroup
 
-from sn00p import __version__, engine
+from sn00p import __version__, engine, updates
 from sn00p.catalogue.framework import _decode, load_framework
 from sn00p.catalogue.launcher import LinkFilters, links_for
 from sn00p.catalogue.overlay import load_overlay
@@ -35,10 +35,12 @@ from sn00p.report.render import available_credits, credits_for
 from sn00p.findings import INFRASTRUCTURE_LABELS, is_infrastructure
 from sn00p.scoring import _LEVEL_ORDER, score_finding
 from sn00p.store import create_subject, load_subject
+from sn00p.subject_cli import app as subject_app
 from sn00p.tools.commands import app as tools_app
 from sn00p.tools.installer import install
 from sn00p.tools.manifest import ToolManifest
 from sn00p.tools.runner import RunEvent
+from sn00p.update_cli import update
 
 _TARGET_COMMAND = "_target"
 
@@ -71,6 +73,8 @@ app = typer.Typer(cls=_Sn00pGroup, subcommand_metavar="TARGET [OPTIONS] | COMMAN
 config_app = typer.Typer(help="Manage local settings and API credentials.")
 app.add_typer(config_app, name="config")
 app.add_typer(tools_app, name="tools")
+app.add_typer(subject_app, name="subject")
+app.command("update")(update)
 
 
 def _show_version(value: bool) -> None:
@@ -241,7 +245,7 @@ def one_shot(
         proxy = parse_proxy(proxy_url) if proxy_url is not None else ProxySettings(config.proxy)
         opts = engine.EngineOptions(True if active else None, None if only is None else _names(only), _names(skip), proxy, config.concurrency)
         if active:
-            typer.echo("Active mode: some checks contact the target directly, and the target may notice.", err=True)
+            typer.echo(engine.ACTIVE_WARNING, err=True)
         if subject is None:
             _, subject_dir = create_subject(detected.value, out or config.cases_dir or default_cases_dir())
         else:
@@ -268,6 +272,8 @@ def one_shot(
     console.print(f"Credits: {tool_count} tools, {site_count} sites — see report or sn00p credits")
     if interrupted:
         raise typer.Exit(130)
+    if proxy.url is None and (notice := updates.cached_notice()):
+        Console(stderr=True).print(Text(notice, style="dim"))
 
 
 def _print_links(links: list[LauncherLink], show_all: bool, console: Console | None = None) -> None:
@@ -392,6 +398,7 @@ def config_get() -> None:
         if config.cases_dir is not None:
             typer.echo("cases_dir = " + json.dumps(str(config.cases_dir), ensure_ascii=False))
         typer.echo(f"concurrency = {config.concurrency}")
+        typer.echo(f"update_check = {'on' if config.update_check else 'off'}")
         for name in api_key_names():
             secret = get_api_key(name)
             if secret is not None:

@@ -1,6 +1,5 @@
 & {
-    # Where sn00p is installed from: this repository, never a package index. Set SN00P_SOURCE
-    # to a git URL or a local folder to install from somewhere else.
+    # Install a tagged release from this repository, or use SN00P_SOURCE if supplied.
     $defaultSource = 'git+https://github.com/GreenKeewi/sn00p'
     $ErrorActionPreference = 'Stop'
     $PSNativeCommandUseErrorActionPreference = $false
@@ -42,14 +41,26 @@
 
         $installed = Invoke-Sn00pUv tool list 2>$null
         $source = $env:SN00P_SOURCE
-        if (-not $source) { $source = $defaultSource }
+        if (-not $source) {
+            $tag = $null
+            try {
+                $release = Invoke-RestMethod -UseBasicParsing -TimeoutSec 5 `
+                    -Headers @{ Accept = 'application/vnd.github+json' } `
+                    'https://api.github.com/repos/GreenKeewi/sn00p/releases/latest'
+                $tag = $release.tag_name
+            } catch {
+                # The installer still works before the first release or if the API is down.
+            }
+            if ($tag -is [string] -and $tag -cmatch '^v[0-9]+\.[0-9]+\.[0-9]+\z') {
+                $source = "$defaultSource@$tag"
+            } else {
+                Write-Host 'No release tag available. Installing from main.'
+                $source = $defaultSource
+            }
+        }
         if ($installed -cmatch '^sn00p v') {
             Write-Host 'Updating sn00p...'
-            if ($env:SN00P_SOURCE) {
-                Invoke-Sn00pUv tool install --python 3.12 --managed-python --force -- $source
-            } else {
-                Invoke-Sn00pUv tool upgrade sn00p
-            }
+            Invoke-Sn00pUv tool install --python 3.12 --managed-python --force -- $source
         } else {
             Write-Host 'Installing sn00p...'
             Invoke-Sn00pUv tool install --python 3.12 --managed-python -- $source
