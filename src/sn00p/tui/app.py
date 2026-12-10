@@ -200,6 +200,13 @@ class AddFactScreen(ModalScreen["tuple[str, str] | None"]):
 # ---------------------------------------------------------------- subjects list
 
 
+def notice_parts(app: App) -> tuple:
+    notice = getattr(app, "update_notice", None)
+    if not notice:
+        return ()
+    return ("   ", (notice, Style(bold=True, color=app.current_theme.warning)))
+
+
 class SubjectListScreen(Screen):
     BINDINGS = [
         Binding("n", "new", "New subject"),
@@ -207,14 +214,18 @@ class SubjectListScreen(Screen):
     ]
 
     def compose(self) -> ComposeResult:
-        yield Static("sn00p · subjects", id="bar")
+        yield Static("", id="bar")
         yield DataTable(id="subjects", cursor_type="row")
         yield Static("No subjects yet. Press n to start one.", id="subjects-empty", classes="empty")
         yield Footer()
 
     def on_mount(self) -> None:
         self.query_one("#subjects", DataTable).add_columns("Subject", "Facts", "Findings", "Folder")
+        self.refresh_bar()
         self.refresh_list()
+
+    def refresh_bar(self) -> None:
+        self.query_one("#bar", Static).update(Text.assemble(("sn00p · ", "dim"), "subjects", *notice_parts(self.app)))
 
     def on_screen_resume(self) -> None:
         self.refresh_list()
@@ -385,6 +396,7 @@ class SubjectScreen(Screen):
         self.query_one("#bar", Static).update(Text.assemble(
             ("sn00p · ", "dim"), (subject.label, "bold"),
             ("   active mode: ", "dim"), active, ("   proxy: ", "dim"), self.backend.proxy_label(),
+            *notice_parts(self.app),
         ))
 
     def fill_facts(self) -> None:
@@ -952,7 +964,26 @@ class Sn00pApp(App):
         self.backend = backend or EngineBackend()
         self.subject_dir = subject_dir
 
+    update_notice: str | None = None
+
     def on_mount(self) -> None:
         self.push_screen(SubjectListScreen())
         if self.subject_dir is not None:
             self.push_screen(SubjectScreen(self.subject_dir))
+        self.check_for_update()
+
+    @work(thread=True, group="update-check")
+    def check_for_update(self) -> None:
+        # At most one short request a day; skipped when a proxy is set or checks are off.
+        try:
+            notice = self.backend.update_notice()
+        except Exception:
+            return
+        if notice:
+            self.call_from_thread(self.show_update_notice, notice)
+
+    def show_update_notice(self, notice: str) -> None:
+        self.update_notice = notice
+        for screen in self.screen_stack:
+            if isinstance(screen, (SubjectListScreen, SubjectScreen)) and screen.is_mounted:
+                screen.refresh_bar()

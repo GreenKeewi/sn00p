@@ -78,6 +78,11 @@ class FakeBackend:
     def set_active(self, folder: Path, active: bool) -> None:
         self.subjects[folder].active = active
 
+    notice: str | None = None
+
+    def update_notice(self) -> str | None:
+        return self.notice
+
     def proxy_label(self) -> str:
         return "none"
 
@@ -631,3 +636,16 @@ async def test_subject_refresh_picks_up_external_changes(jordan):
         await pilot.pause(2.1)
         assert "Changed in the browser" in str(screen.query_one("#bar", Static).render())
         assert screen.cursor_key("findings") == selected
+
+
+@pytest.mark.asyncio
+async def test_update_notice_shows_in_the_top_bar(jordan):
+    backend, folder = jordan
+    backend.notice = "sn00p 0.2.0 is out · run sn00p update"
+    app = Sn00pApp(backend=backend, subject_dir=folder)
+    async with app.run_test() as pilot:
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+        assert backend.notice in str(app.screen.query_one("#bar", Static).render())
+        await pilot.press("escape")
+        assert backend.notice in str(app.screen.query_one("#bar", Static).render())
