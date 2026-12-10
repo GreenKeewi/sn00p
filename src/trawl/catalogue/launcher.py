@@ -25,8 +25,10 @@ def _allowed(entry: FrameworkEntry, filters: LinkFilters) -> bool:
     return not filters.passive_only or entry.opsec == "passive"
 
 
-def _web_url(url: str) -> bool:
-    if any(char.isspace() or ord(char) < 32 or ord(char) == 127 for char in url):
+def is_web_url(url: str | None) -> bool:
+    if not url:
+        return False
+    if any(char.isspace() or ord(char) < 32 or char in '<>"\\\x7f' for char in url):
         return False
     try:
         parts = urlsplit(url)
@@ -66,10 +68,10 @@ def links_for(
         if kind == "crypto" and (entry.input or "").startswith("Ethereum address") and not value.startswith("0x"):
             template = None
         url = template.replace("{value}", quote(value, safe="")) if template else entry.url
-        filled = bool(template and "{value}" in template and _web_url(url))
+        filled = bool(template and "{value}" in template and is_web_url(url))
         if not filled:
             url = entry.url
-            if not _web_url(url):
+            if not is_web_url(url):
                 continue
         links.append(LauncherLink(
             name=entry.name,

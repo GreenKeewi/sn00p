@@ -1,0 +1,47 @@
+from dataclasses import replace
+
+from trawl.detect import detect
+from trawl.models import Finding, Target
+
+_SUGGESTED_KINDS = {"email", "domain", "username", "phone", "ip"}
+
+
+def _normalized(kind: str, value: str) -> str:
+    if kind in {"email", "domain", "username"}:
+        return value.lower()
+    if kind == "url":
+        return value.rstrip("/")
+    return value
+
+
+def merge_findings(findings: list[Finding]) -> list[Finding]:
+    merged: dict[tuple[str, str], Finding] = {}
+    for finding in findings:
+        key = finding.kind, _normalized(finding.kind, finding.value)
+        existing = merged.get(key)
+        if existing is None:
+            merged[key] = replace(finding, sources=sorted(set(finding.sources)))
+            continue
+        existing.sources = sorted(set(existing.sources).union(finding.sources))
+        existing.confidence = max(existing.confidence, finding.confidence)
+        if existing.url is None:
+            existing.url = finding.url
+    return list(merged.values())
+
+
+def suggest_next(target: Target, findings: list[Finding]) -> list[Target]:
+    suggestions = []
+    seen: set[tuple[str, str]] = set()
+    for finding in findings:
+        if finding.kind not in _SUGGESTED_KINDS:
+            continue
+        suggested = detect(finding.value, forced=finding.kind)
+        value = _normalized(suggested.kind, suggested.value)
+        key = suggested.kind, value
+        if not value or value == _normalized(suggested.kind, target.value) or key in seen:
+            continue
+        suggestions.append(suggested)
+        seen.add(key)
+        if len(suggestions) == 10:
+            break
+    return suggestions

@@ -15,6 +15,7 @@ from trawl.catalogue.launcher import LinkFilters, links_for
 from trawl.catalogue.overlay import load_overlay
 from trawl.detect import detect
 from trawl.models import LauncherLink
+from trawl.report.render import available_credits
 
 app = typer.Typer()
 
@@ -96,3 +97,23 @@ def links_command(
 
     for link in islice((link for link in links if link.filled), open_count):
         webbrowser.open(link.url, new=2)
+
+
+@app.command("credits")
+def credits_command(name: Annotated[str | None, typer.Argument()] = None) -> None:
+    """Show source and license credits."""
+    credits = available_credits()
+    if name is not None:
+        credits = [credit for credit in credits if credit.name.casefold() == name.casefold()]
+    console = Console()
+    if not credits:
+        console.print("No matching credits.")
+        return
+    table = Table(box=None)
+    table.add_column("name", ratio=2)
+    table.add_column("author", ratio=1)
+    table.add_column("license", ratio=1)
+    table.add_column("source", ratio=3, overflow="fold")
+    for credit in credits:
+        table.add_row(Text(credit.name), Text(credit.author), Text(credit.license), Text(credit.url))
+    console.print(table)
