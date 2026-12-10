@@ -150,8 +150,8 @@ The category map must assign every one of the 33 framework categories to at leas
   is passive; the builder verifies this against its current behaviour before shipping.
   Our manifest label wins over the framework's `opsec` tag for runnable tools; the
   framework tag is still shown for launcher links.
-- Findings of a different kind (an email found during a domain run) are listed as
-  "suggested next: `trawl alice@example.com`".
+- Findings of a different kind (an email found during a domain run) become **leads**
+  (see "Subjects, match scoring and leads"). Tools never run on a lead until the user adds it.
 
 ### Output
 
@@ -164,11 +164,10 @@ The category map must assign every one of the 33 framework categories to at leas
 - **Credits section in every report**, listing each tool used (author, license, repo) and
   each linked site, with attribution to the OSINT Framework (lockfale, MIT) for the catalogue.
 
-### Local dashboard (`trawl serve`)
+### Local dashboard → replaced by the TUI
 
-Small local web app on 127.0.0.1: target box, live per-tool progress, findings, launcher
-links, and past case folders. Same engine as the CLI, no separate logic. It comes after
-the CLI is solid (phase 3).
+*(Superseded 2026-12-09.)* The separate `trawl serve` web app is dropped. The TUI below can
+run in a browser instead (`trawl tui --web`), so there is one interface to maintain.
 
 ### Proxy / Tor (v1, user decision 2026-12-09)
 
@@ -222,3 +221,109 @@ Adding a tool = add one manifest + one parser + fixture test. That's the extensi
 Package layout, CLI framework (Typer/Click), HTML report templating, dashboard stack,
 parser internals, exact concurrency defaults, category-map details, which overlay
 templates to seed first (aim: top ~50 most useful sites per main target type).
+
+
+## Addendum 2026-12-09: TUI, subjects, "is it the right person?"
+
+User asks (2026-12-09): a TUI where you enter everything you know about a person or thing,
+and tools run on whatever they can use; plus a way to make sure results are about the right
+person. User decision: **new leads wait for the user's OK, never auto-followed.**
+
+### Why this shape
+
+Multiple known facts are also how you tell the right person from a namesake: a profile that
+matches the name, city and email you entered is far more likely to be them than one that
+only shares a username. A wrong match can hurt a real person, so trawl presents evidence
+and the user decides; it never declares an identity confirmed on its own.
+
+### Approaches for the TUI
+
+| | Approach | Trade-off |
+|---|---|---|
+| **A (picked, Claude's call)** | **Textual** | Python (same stack), works in Windows Terminal/macOS/Linux terminals, mouse + keyboard, tested with its Pilot API, and the same app runs in a browser via textual-serve, which replaces the web dashboard. |
+| B | prompt_toolkit / urwid | Lower-level; we'd hand-build layout, tables, focus; no browser mode. |
+| C | Keep a web dashboard instead | Two UIs or no terminal UI; the user asked for a TUI. |
+
+### Subjects (the new unit of work)
+
+- A **subject** is one person/organization/thing under investigation: a label plus a list of
+  **facts**. `Fact(kind, value, source: "user"|"lead", from_finding: str|None, added_at)`.
+  Kinds = all target types (username, email, domain, url, ip, phone, file, name, company,
+  crypto, location, vehicle). Several facts of the same kind are fine (two emails, three usernames).
+- Each subject has a persistent folder `<cases_dir>/<slug>/`: `subject.json` (facts, findings,
+  verdicts, run history), `runs/<timestamp>/raw/<tool>/…`, and `report.html/.json/.md`
+  regenerated on every change. Reopening a subject restores everything.
+- `trawl <target>` (one-shot CLI) still works: it creates a subject with that one fact,
+  runs, writes the report. Plain `trawl` with no arguments, or `trawl tui`, opens the TUI.
+
+### Running
+
+- Adding a fact runs every installed tool that accepts that fact's kind (passive modes
+  unless the subject's **Active** toggle is on). Missing tools: one prompt to install.
+- Launcher-only kinds (name, company, location…) add no tool runs; they feed **match
+  scoring** and the **Links** tab.
+- Facts can be re-run, and removed (their findings stay but lose that fact as evidence).
+
+### Findings carry profile attributes
+
+`Finding` gains `attributes: dict[str, list[str]]` with normalized keys where a tool exposes
+them: `name`, `location`, `bio`, `emails`, `usernames`, `urls`, `phones`, `created`, `image`.
+Maigret's profile extraction is the main source; other tools fill what they can (theHarvester
+emails/hosts, ExifTool GPS/author). Plus `seed_fact` (which fact produced it).
+
+### Match scoring (deterministic and explainable, no ML)
+
+For each finding, compare its attributes to the subject's facts **other than the fact that
+produced it**:
+- email/phone/domain/url: exact (normalized) match → strong evidence.
+- username: a different known username appearing in the profile's links/usernames → strong.
+- name: normalized token match (case/accents folded, order-insensitive; all tokens of the
+  known name present) → medium; single token → none.
+- location: known location string contained in the profile location (folded) → medium.
+- corroboration: the same account URL found from two different facts → strong.
+Level: **strong ●●●** = ≥2 independent matches or ≥1 strong + 1 medium; **possible ●●○** =
+1 match; **unverified ●○○** = only the seed (e.g. username exists). Every finding shows its
+reasons ("name + city match", "only shares the username"). Colour is never the only signal.
+Scoring never marks anything confirmed.
+
+### Verdicts
+
+Each finding is **unreviewed**, **confirmed (it's them)** or **rejected (not them)**, set only
+by the user (`y` / `n` / `u`). Reports list confirmed first, then unreviewed by score;
+rejected are hidden from reports (kept in `subject.json`, viewable via a toggle). Rejected
+findings never produce leads and never count as evidence.
+
+### Leads (user decision: wait for OK)
+
+Emails, usernames, domains, phones, URLs found in non-rejected findings' attributes that are
+not already facts become **leads**, each showing where it came from and that finding's score.
+`enter` adds a lead as a fact (`source: "lead"`, `from_finding` set), which then runs its tools.
+Leads are never run automatically.
+
+### TUI layout
+
+```
+┌ trawl · Subject: Jordan Lee ─────────────── [Active: off] [Proxy: none] ┐
+│ Facts                  │ Tools                                         │
+│  name   Jordan Lee     │  ✓ maigret   jlee_dev     41 accounts         │
+│  email  j@lee.dev      │  ⟳ holehe    j@lee.dev                        │
+│  user   jlee_dev       │  – sherlock  not installed  [i] install       │
+│  loc    Toronto        │                                               │
+│  [a] add fact          │                                               │
+├─ Findings ─ Leads ─ Links ─ Credits ──────────────────────────────────┤
+│ ●●● github.com/jlee_dev   name + city + email match       unreviewed  │
+│ ●○○ reddit.com/u/jlee_dev only shares the username        unreviewed  │
+│ (detail pane: attributes, reasons, source tool + credit, raw output)  │
+└ y it's them · n not them · a add fact · r re-run · o open · ? help ───┘
+```
+- Start screen: list of saved subjects + "New subject".
+- Tabs: **Findings** (filter: all / strong / confirmed / rejected), **Leads**, **Links**
+  (launcher links for every fact, grouped by fact then category, `o` opens), **Credits**.
+- Keyboard-first, mouse works. Follows the design-restraint rules (≤4 text styles, one accent).
+- `trawl tui --web` serves it on 127.0.0.1 via textual-serve.
+
+### Effect on the plan
+
+Tasks 1–5, 7, 8, 9 unchanged. Task 6 gains Subject/Fact/verdict models + subject persistence;
+Task 10 parsers fill `attributes`; Task 11's engine works per subject (one-shot CLI wraps it);
+new scoring + leads task; Task 12 becomes the Textual TUI (UI built by Claude); Task 13 unchanged.
