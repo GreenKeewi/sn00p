@@ -4,7 +4,9 @@ from trawl.detect import detect
 from trawl.models import Subject, Target
 from trawl.scoring import _LEVEL_ORDER, _domain_from_url, _normalized_value, score_finding
 
-_ATTRIBUTES = {"emails": "email", "usernames": "username", "phones": "phone", "urls": "url"}
+# URLs become domain leads below (never raw URL leads: a link to a big platform would
+# otherwise queue tools against that platform).
+_ATTRIBUTES = {"emails": "email", "usernames": "username", "phones": "phone"}
 _PLATFORMS = {
     "github.com", "twitter.com", "x.com", "instagram.com", "facebook.com",
     "linkedin.com", "youtube.com", "reddit.com", "t.me", "tiktok.com",
