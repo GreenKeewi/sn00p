@@ -11,11 +11,12 @@ from sn00p.models import Fact, RunRecord, Subject, Target, ToolStatus, Verdict
 from sn00p.proxy import ProxySettings
 from sn00p.report.render import write_subject_report
 from sn00p.scoring import _normalized_value
-from sn00p.store import load_subject, update_subject
+from sn00p.store import load_subject, locked_subject, update_subject
 from sn00p.tools.manifest import ToolManifest, load_manifests
 from sn00p.tools.runner import RunEvent, RunHandle, RunOptions, plan_run, run_tools
 
 _REPORT_FORMATS = {"html", "json", "md"}
+ACTIVE_WARNING = "Active mode: some checks contact the target directly, and the target may notice."
 
 
 @dataclass(frozen=True)
@@ -75,6 +76,8 @@ def add_fact(subject_dir: Path, kind: str, value: str, region: str | None = None
 
 def remove_fact(subject_dir: Path, fact_id: str) -> None:
     def remove(subject: Subject) -> None:
+        if not any(fact.id == fact_id for fact in subject.facts):
+            raise ValueError(f"Unknown fact {fact_id!r}. Use sn00p subject show to find the ID.")
         subject.facts = [fact for fact in subject.facts if fact.id != fact_id]
         for finding in subject.findings:
             finding.seed_facts = [seed for seed in finding.seed_facts if seed != fact_id]
@@ -92,6 +95,11 @@ def set_verdict(subject_dir: Path, finding_id: str, verdict: Verdict) -> None:
         subject.verdicts[finding_id] = verdict
 
     _update_and_report(subject_dir, save)
+
+
+def rewrite_reports(subject_dir: Path) -> dict[str, Path]:
+    with locked_subject(subject_dir) as subject:
+        return write_subject_report(subject, subject_dir, _REPORT_FORMATS)
 
 
 async def run_fact(

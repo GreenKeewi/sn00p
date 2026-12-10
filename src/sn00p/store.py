@@ -1,7 +1,8 @@
 import json
 import re
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import asdict, replace, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -104,23 +105,25 @@ def _read_subject(path: Path) -> Subject:
     return Subject(**data)
 
 
-def load_subject(dir: Path) -> Subject:
+@contextmanager
+def locked_subject(dir: Path) -> Iterator[Subject]:
     path = dir / SUBJECT_FILE
     if not path.is_file():
-        raise FileNotFoundError(path)
+        raise FileNotFoundError(f"No subject at {dir}. Use sn00p subject list to find it.")
     # On Windows an open subject.json can prevent replacement by another process.
     with FileLock(dir / ".lock"):
-        return _read_subject(path)
+        yield _read_subject(path)
+
+
+def load_subject(dir: Path) -> Subject:
+    with locked_subject(dir) as subject:
+        return subject
 
 
 def update_subject(dir: Path, fn: Callable[[Subject], None]) -> Subject:
-    path = dir / SUBJECT_FILE
-    if not path.is_file():
-        raise FileNotFoundError(path)
-    with FileLock(dir / ".lock"):
-        subject = _read_subject(path)
+    with locked_subject(dir) as subject:
         fn(subject)
-        _save_subject(subject, path)
+        _save_subject(subject, dir / SUBJECT_FILE)
     return subject
 
 

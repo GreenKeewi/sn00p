@@ -35,6 +35,7 @@ from sn00p.report.render import available_credits, credits_for
 from sn00p.findings import INFRASTRUCTURE_LABELS, is_infrastructure
 from sn00p.scoring import _LEVEL_ORDER, score_finding
 from sn00p.store import create_subject, load_subject
+from sn00p.subject_cli import app as subject_app
 from sn00p.tools.commands import app as tools_app
 from sn00p.tools.installer import install
 from sn00p.tools.manifest import ToolManifest
@@ -71,6 +72,7 @@ app = typer.Typer(cls=_Sn00pGroup, subcommand_metavar="TARGET [OPTIONS] | COMMAN
 config_app = typer.Typer(help="Manage local settings and API credentials.")
 app.add_typer(config_app, name="config")
 app.add_typer(tools_app, name="tools")
+app.add_typer(subject_app, name="subject")
 
 
 def _show_version(value: bool) -> None:
@@ -241,7 +243,7 @@ def one_shot(
         proxy = parse_proxy(proxy_url) if proxy_url is not None else ProxySettings(config.proxy)
         opts = engine.EngineOptions(True if active else None, None if only is None else _names(only), _names(skip), proxy, config.concurrency)
         if active:
-            typer.echo("Active mode: some checks contact the target directly, and the target may notice.", err=True)
+            typer.echo(engine.ACTIVE_WARNING, err=True)
         if subject is None:
             _, subject_dir = create_subject(detected.value, out or config.cases_dir or default_cases_dir())
         else:
