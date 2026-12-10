@@ -3,8 +3,10 @@ import webbrowser
 from dataclasses import asdict
 from itertools import islice
 from typing import Annotated
+from urllib.parse import urlsplit
 
 import typer
+from keyring.errors import KeyringError
 from rich.console import Console
 from rich.table import Table
 from rich.text import Text
@@ -13,11 +15,14 @@ from trawl import __version__
 from trawl.catalogue.framework import load_framework
 from trawl.catalogue.launcher import LinkFilters, links_for
 from trawl.catalogue.overlay import load_overlay
+from trawl.config import Config, api_key_names, delete_api_key, get_api_key, set_api_key, update_setting
 from trawl.detect import detect
 from trawl.models import LauncherLink
 from trawl.report.render import available_credits
 
 app = typer.Typer()
+config_app = typer.Typer(help="Manage local settings and API credentials.")
+app.add_typer(config_app, name="config")
 
 
 def _show_version(value: bool) -> None:
@@ -117,3 +122,49 @@ def credits_command(name: Annotated[str | None, typer.Argument()] = None) -> Non
     for credit in credits:
         table.add_row(Text(credit.name), Text(credit.author), Text(credit.license), Text(credit.url))
     console.print(table)
+
+
+@config_app.command("set")
+def config_set(key: str, value: str) -> None:
+    """Store a setting or API credential."""
+    try:
+        if key.endswith("_key"):
+            set_api_key(key, value)
+        else:
+            update_setting(key, value)
+    except (ValueError, KeyringError, OSError) as error:
+        raise typer.BadParameter(str(error)) from error
+
+
+@config_app.command("get")
+def config_get() -> None:
+    """Show settings and masked API credentials."""
+    try:
+        config = Config.load()
+        if config.proxy:
+            parts = urlsplit(config.proxy)
+            if "@" in parts.netloc:
+                parts = parts._replace(netloc="****@" + parts.netloc.rsplit("@", 1)[1])
+            typer.echo(f"proxy = {parts.geturl()}")
+        if config.cases_dir is not None:
+            typer.echo("cases_dir = " + json.dumps(str(config.cases_dir), ensure_ascii=False))
+        typer.echo(f"concurrency = {config.concurrency}")
+        for name in api_key_names():
+            secret = get_api_key(name)
+            if secret is not None:
+                suffix = secret[-4:] if len(secret) > 4 else ""
+                typer.echo(f"{name} = ****{suffix}")
+    except (ValueError, KeyringError, OSError) as error:
+        raise typer.BadParameter(str(error)) from error
+
+
+@config_app.command("unset")
+def config_unset(key: str) -> None:
+    """Remove a setting or API credential."""
+    try:
+        if key.endswith("_key"):
+            delete_api_key(key)
+        else:
+            update_setting(key, None)
+    except (ValueError, KeyringError, OSError) as error:
+        raise typer.BadParameter(str(error)) from error

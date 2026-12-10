@@ -4,12 +4,12 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from importlib.resources import files
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from typing import Literal
 
 import httpx
 
-from trawl.paths import cache_dir
+from trawl.config import Config
+from trawl.paths import atomic_write, cache_dir
 
 FRAMEWORK_URL = "https://raw.githubusercontent.com/lockfale/OSINT-Framework/master/public/arf.json"
 _SNAPSHOT_DATE = "2026-12-09"
@@ -85,16 +85,6 @@ def _read_cache(cache: Path) -> tuple[list[FrameworkEntry], datetime | None, str
     return entries, fetched_at, etag if isinstance(etag, str) else None, digest
 
 
-def _write_atomic(path: Path, payload: bytes) -> None:
-    with NamedTemporaryFile(dir=path.parent, delete=False) as temp:
-        temporary_path = Path(temp.name)
-    try:
-        temporary_path.write_bytes(payload)
-        temporary_path.replace(path)
-    finally:
-        temporary_path.unlink(missing_ok=True)
-
-
 def _fetch(client: httpx.Client, etag: str | None) -> httpx.Response:
     headers = {"If-None-Match": etag} if etag else {}
     return client.get(FRAMEWORK_URL, headers=headers, timeout=15.0)
@@ -109,7 +99,7 @@ def load_framework(refresh: bool = False, client: httpx.Client | None = None) ->
 
     try:
         if client is None:
-            with httpx.Client() as default_client:
+            with httpx.Client(proxy=Config.load().proxy) as default_client:
                 response = _fetch(default_client, etag)
         else:
             response = _fetch(client, etag)
@@ -134,8 +124,8 @@ def load_framework(refresh: bool = False, client: httpx.Client | None = None) ->
     metadata = {"fetched_at": updated_at.isoformat(), "etag": etag, "sha256": digest}
     try:
         if source == "network":
-            _write_atomic(cache / "arf.json", response.content)
-        _write_atomic(cache / "arf.meta.json", json.dumps(metadata).encode("utf-8"))
+            atomic_write(cache / "arf.json", response.content)
+        atomic_write(cache / "arf.meta.json", json.dumps(metadata).encode("utf-8"))
     except OSError:
         return CatalogueLoad(updated_entries, source, updated_at, "Could not update the OSINT Framework cache.")
     return CatalogueLoad(updated_entries, source, updated_at, None)

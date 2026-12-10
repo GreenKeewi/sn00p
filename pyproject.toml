@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "OSINT catalogue launcher and tool orchestrator"
 requires-python = ">=3.10"
 dependencies = [
+    "filelock",
     "httpx[socks]",
     "jinja2",
     "keyring",

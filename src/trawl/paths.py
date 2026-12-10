@@ -3,6 +3,7 @@ import re
 import unicodedata
 from datetime import datetime
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from platformdirs import user_cache_dir, user_data_dir
 
@@ -33,6 +34,17 @@ def tools_dir() -> Path:
     directory = data_dir() / "tools"
     directory.mkdir(parents=True, exist_ok=True)
     return directory
+
+
+def atomic_write(path: Path, payload: bytes) -> None:
+    temp = NamedTemporaryFile(dir=path.parent, delete=False)
+    temporary_path = Path(temp.name)
+    try:
+        with temp:
+            temp.write(payload)
+        temporary_path.replace(path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
 
 
 def case_dir_for(target: Target, base: Path, now: datetime) -> Path:
