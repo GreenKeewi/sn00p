@@ -6,6 +6,9 @@
     $PSNativeCommandUseErrorActionPreference = $false
 
     function Invoke-Sn00pUv {
+        # uv prints progress and notes on stderr. Windows PowerShell 5.1 turns native stderr
+        # into terminating errors under 'Stop', so judge success by the exit code instead.
+        $ErrorActionPreference = 'Continue'
         & $uv @args
         if ($LASTEXITCODE -ne 0) {
             throw "uv tool $($args[1]) failed (exit $LASTEXITCODE)."
