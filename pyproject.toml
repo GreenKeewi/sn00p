@@ -12,6 +12,7 @@ dependencies = [
     "httpx[socks]",
     "jinja2",
     "keyring",
+    "packaging",
     "phonenumbers",
     "platformdirs",
     "pyyaml",
@@ -23,7 +24,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-asyncio", "respx"]
+dev = ["psutil", "pytest", "pytest-asyncio", "respx"]
 
 [project.scripts]
 trawl = "trawl.cli:app"

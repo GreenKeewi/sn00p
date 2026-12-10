@@ -19,10 +19,12 @@ from trawl.config import Config, api_key_names, delete_api_key, get_api_key, set
 from trawl.detect import detect
 from trawl.models import LauncherLink
 from trawl.report.render import available_credits
+from trawl.tools.commands import app as tools_app
 
 app = typer.Typer()
 config_app = typer.Typer(help="Manage local settings and API credentials.")
 app.add_typer(config_app, name="config")
+app.add_typer(tools_app, name="tools")
 
 
 def _show_version(value: bool) -> None:

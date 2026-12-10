@@ -1,0 +1,21 @@
+name: cowsay
+author: Vaasudevan Srinivasan
+license: GNU-GPL
+repo: https://pypi.org/project/cowsay/6.1/
+description: Local ASCII art command used for the live installer smoke test.
+version: "6.1"
+install:
+  kind: python
+  package: cowsay
+  python: "3.11"
+  entrypoint: cowsay
+command: ["{exe}", "-t", "{value}"]
+modes:
+  - name: default
+    opsec: passive
+    args: []
+    target_kinds: [username]
+output: stdout_text
+parser: fixture_only
+platforms: [windows, macos, linux]
+proxy: none

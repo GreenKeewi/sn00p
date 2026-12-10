@@ -31,6 +31,7 @@ class BinaryAsset:
     sha256: str | None
     archive: Literal["zip", "tar.gz", "none"]
     exe_path: str
+    rename: dict[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,8 @@ class ToolManifest:
     proxy: Literal["flag", "env", "none"]
     proxy_flag: list[str] | None
     api_key: str | None = None
+    success_exit_codes: list[int] = field(default_factory=lambda: [0])
+    maintained: bool = True
 
     def modes_for(self, kind: str, active: bool) -> list[ToolMode]:
         return [
@@ -98,6 +101,16 @@ def _choice(data: dict, key: str, choices: set[str]) -> str:
     return value
 
 
+def _rename(data: dict) -> dict[str, str] | None:
+    rename = data.get("rename")
+    if rename is not None and (
+        not isinstance(rename, dict)
+        or not all(isinstance(part, str) and part.strip() for pair in rename.items() for part in pair)
+    ):
+        raise ValueError("rename must map archive member paths to final names")
+    return rename
+
+
 def _install(data: dict) -> PythonInstall | BinaryInstall:
     kind = _choice(data, "kind", {"python", "binary"})
     if kind == "python":
@@ -115,6 +128,7 @@ def _install(data: dict) -> PythonInstall | BinaryInstall:
             sha256=_optional_text(asset, "sha256"),
             archive=_choice(asset, "archive", {"zip", "tar.gz", "none"}),
             exe_path=_text(asset, "exe_path"),
+            rename=_rename(asset),
         )
         for platform, asset in configured_assets.items()
     }
@@ -161,6 +175,13 @@ def _parse(data: dict) -> ToolManifest:
         path = PureWindowsPath(output_file)
         if path.anchor or ".." in path.parts:
             raise ValueError("output_file must be relative to out_dir")
+    success_exit_codes = data.get("success_exit_codes", [0])
+    if (not isinstance(success_exit_codes, list) or not success_exit_codes
+            or not all(type(code) is int for code in success_exit_codes)):
+        raise ValueError("success_exit_codes must be a nonempty list of integers")
+    maintained = data.get("maintained", True)
+    if type(maintained) is not bool:
+        raise ValueError("maintained must be a boolean")
 
     # TODO(plan Task 10): Validate the parser ID against parsers.REGISTRY once it exists.
     return ToolManifest(
@@ -176,6 +197,8 @@ def _parse(data: dict) -> ToolManifest:
         proxy=proxy,
         proxy_flag=proxy_flag,
         api_key=_optional_text(data, "api_key"),
+        success_exit_codes=success_exit_codes,
+        maintained=maintained,
     )
 
 
