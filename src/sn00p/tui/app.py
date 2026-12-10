@@ -118,16 +118,16 @@ def check_fact(kind: str, value: str) -> tuple[str | None, str]:
 class ConfirmScreen(ModalScreen[bool]):
     BINDINGS = [Binding("escape", "cancel", "Cancel")]
 
-    def __init__(self, message: str, confirm: str, cancel: str = "Cancel") -> None:
+    def __init__(self, message: str, confirm: str, cancel: str = "Cancel", *, danger: bool = False) -> None:
         super().__init__()
-        self.message, self.confirm, self.cancel = message, confirm, cancel
+        self.message, self.confirm, self.cancel, self.danger = message, confirm, cancel, danger
 
     def compose(self) -> ComposeResult:
         with Vertical(classes="dialog"):
             yield Static(self.message, markup=False)
             with Horizontal(classes="dialog-buttons"):
                 yield Button(self.cancel, id="cancel")
-                yield Button(self.confirm, id="confirm", variant="primary")
+                yield Button(self.confirm, id="confirm", variant="error" if self.danger else "primary")
 
     def on_mount(self) -> None:
         self.query_one("#cancel", Button).focus()
@@ -274,7 +274,7 @@ class SubjectListScreen(Screen):
             try:
                 method = self.app.backend.delete_subject(folder, permanent=permanent, expected_id=subject.id)
             except TrashUnavailableError:
-                self.app.push_screen(ConfirmScreen("No trash here. Delete for good?", confirm="Delete for good"),
+                self.app.push_screen(ConfirmScreen("No trash here. Delete for good?", confirm="Delete for good", danger=True),
                                      lambda confirmed: delete(confirmed, permanent=True))
             except (OSError, ValueError, KeyError, TypeError) as error:
                 self.notify(str(error), severity="error")
@@ -283,7 +283,7 @@ class SubjectListScreen(Screen):
                 message = f"Moved “{subject.label}” to the trash." if method == "trash" else f"Deleted “{subject.label}”."
                 self.notify(Text(message).markup)
 
-        self.app.push_screen(ConfirmScreen(subject.deletion_prompt(), confirm="Move to trash"), delete)
+        self.app.push_screen(ConfirmScreen(subject.deletion_prompt(), confirm="Move to trash", danger=True), delete)
 
 
 # ---------------------------------------------------------------- one subject

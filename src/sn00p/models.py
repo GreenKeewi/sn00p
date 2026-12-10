@@ -112,7 +112,10 @@ class Subject:
     schema_version: int = 1
 
     def deletion_prompt(self) -> str:
+        def count(n: int, word: str) -> str:
+            return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
         return (
-            f'Delete "{self.label}"? It has {len(self.facts)} facts, '
-            f"{len(self.findings)} findings and {len(self.runs)} runs. It goes to the trash."
+            f'Delete "{self.label}"? It has {count(len(self.facts), "fact")}, '
+            f'{count(len(self.findings), "finding")} and {count(len(self.runs), "run")}. It goes to the trash.'
         )

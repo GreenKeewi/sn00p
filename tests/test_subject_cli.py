@@ -186,7 +186,7 @@ def test_delete_prompt(directory, runs, invoke, monkeypatch, tmp_path, answer):
     monkeypatch.setattr(store, "send2trash", lambda folder: folder.rename(os_trash))
     result = CliRunner().invoke(cli.app, ["subject", "delete", directory], input=answer)
     assert result.exit_code == 0, result.output
-    assert 'Delete "Jordan Lee"? It has 1 facts, 1 findings and 1 runs. It goes to the trash. [y/N]' in result.stdout
+    assert 'Delete "Jordan Lee"? It has 1 fact, 1 finding and 1 run. It goes to the trash. [y/N]' in result.stdout
     assert Path(directory).exists() == (answer == "\n")
     assert os_trash.exists() == (answer == "y\n")
 
