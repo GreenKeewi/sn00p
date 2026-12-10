@@ -154,6 +154,35 @@ def show_subject(dir: Path, json_output: JsonOutput = False) -> None:
         typer.echo(f"  {run.id}  fact {run.fact_id}  {statuses}")
 
 
+@app.command("delete", cls=_SubjectCommand)
+def delete_subject(
+    dir: Path,
+    yes: Annotated[bool, typer.Option("--yes", help="Skip the confirmation.")] = False,
+    permanent: Annotated[bool, typer.Option("--permanent", help="Delete for good if trash is unavailable.")] = False,
+    json_output: JsonOutput = False,
+) -> None:
+    """Move a saved subject to the trash."""
+    if json_output and not yes:
+        raise ValueError("Pass --yes to confirm deletion with --json.")
+    directory = dir.resolve()
+    subject = None
+    if not yes:
+        subject = store.subject_for_deletion(directory)
+        prompt = subject.deletion_prompt()
+        if permanent:
+            prompt += " If trash is unavailable, it will be deleted for good."
+        if not typer.confirm(prompt, default=False):
+            return
+    try:
+        method = store.delete_subject(directory, permanent=permanent, expected_id=subject.id if subject else None)
+    except store.TrashUnavailableError as error:
+        raise ValueError(f"{error} Use --permanent to delete it for good.") from error
+    if json_output:
+        _json({"deleted": str(directory), "method": method})
+    else:
+        typer.echo(f"Moved to the trash: {directory}" if method == "trash" else f"Deleted: {directory}")
+
+
 @app.command("add-fact", cls=_SubjectCommand)
 def add_fact(
     dir: Path, kind: str, value: str, no_run: Annotated[bool, typer.Option("--no-run")] = False,

@@ -110,3 +110,12 @@ class Subject:
     runs: list[RunRecord]
     active: bool = False
     schema_version: int = 1
+
+    def deletion_prompt(self) -> str:
+        def count(n: int, word: str) -> str:
+            return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+        return (
+            f'Delete "{self.label}"? It has {count(len(self.facts), "fact")}, '
+            f'{count(len(self.findings), "finding")} and {count(len(self.runs), "run")}. It goes to the trash.'
+        )

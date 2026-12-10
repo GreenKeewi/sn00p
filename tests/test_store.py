@@ -5,7 +5,9 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from filelock import FileLock, Timeout
 
+from sn00p import store
 from sn00p.models import Fact, Finding, RunRecord, ToolStatus
 from sn00p.store import (
     SUBJECT_FILE,
@@ -120,3 +122,89 @@ def test_failed_mutation_leaves_saved_subject_intact(tmp_path):
     with pytest.raises(ValueError, match="abort"):
         update_subject(directory, fail)
     assert load_subject(directory) == subject
+
+
+@pytest.fixture
+def cases(tmp_path, monkeypatch):
+    monkeypatch.setenv("SN00P_HOME", str(tmp_path / "home"))
+    return tmp_path / "home" / "cases"
+
+
+@pytest.mark.parametrize("location", ["outside", "cases root", "missing subject file", "symlink outside"])
+def test_delete_refuses_invalid_folder(cases, tmp_path, monkeypatch, location):
+    monkeypatch.setattr(store, "send2trash", lambda _: pytest.fail("invalid folder reached trash"))
+    cases.mkdir(parents=True)
+    if location == "cases root":
+        _, subject_folder = create_subject("Subject", cases)
+        (subject_folder / SUBJECT_FILE).replace(cases / SUBJECT_FILE)
+        folder = cases
+    elif location == "missing subject file":
+        folder = cases / "empty"
+        folder.mkdir()
+    else:
+        _, folder = create_subject("Outside", tmp_path)
+        if location == "symlink outside":
+            alias = cases / "alias"
+            try:
+                alias.symlink_to(folder, target_is_directory=True)
+            except OSError as error:
+                pytest.skip(f"Cannot create a directory symlink: {error}")
+            folder = alias
+
+    with pytest.raises((ValueError, FileNotFoundError)):
+        store.delete_subject(folder, permanent=True)
+    assert folder.is_dir()
+
+
+def test_delete_refuses_existing_subject_lock(cases, monkeypatch):
+    _, folder = create_subject("Test", cases)
+    monkeypatch.setattr(store, "send2trash", lambda _: pytest.fail("locked subject reached trash"))
+    with FileLock(folder / ".lock"):
+        with pytest.raises(OSError, match=r"This subject is open in another sn00p window\. Close it first\."):
+            store.delete_subject(folder)
+    assert (folder / SUBJECT_FILE).is_file()
+
+
+def test_delete_moves_whole_folder_holding_guard(cases, tmp_path, monkeypatch):
+    _, folder = create_subject("Test", cases)
+    (folder / "report.md").write_text("Report", encoding="utf-8")
+    trash = tmp_path / "trash"
+
+    def move(source):
+        assert source == folder.resolve()
+        with pytest.raises(Timeout), FileLock(cases / f".{folder.name}.lock", timeout=0):
+            pytest.fail("subject guard was released before moving")
+        source.rename(trash)
+
+    monkeypatch.setattr(store, "send2trash", move)
+    assert store.delete_subject(folder) == "trash"
+    assert not folder.exists()
+    assert (trash / "report.md").is_file()
+    assert (trash / SUBJECT_FILE).is_file()
+    with pytest.raises(FileNotFoundError):
+        update_subject(folder, lambda _: pytest.fail("deleted subject was rewritten"))
+    assert not folder.exists()
+
+
+def test_delete_permanently_only_when_allowed(cases, monkeypatch):
+    _, folder = create_subject("Test", cases)
+
+    def no_trash(_):
+        raise OSError("Trash unavailable")
+
+    monkeypatch.setattr(store, "send2trash", no_trash)
+    with pytest.raises(store.TrashUnavailableError, match="Could not move this subject to the trash"):
+        store.delete_subject(folder)
+    assert (folder / SUBJECT_FILE).is_file()
+    assert store.delete_subject(folder, permanent=True) == "deleted"
+    assert not folder.exists()
+
+
+def test_delete_refuses_subject_replaced_after_preview(cases, tmp_path, monkeypatch):
+    subject, folder = create_subject("Test", cases)
+    folder.rename(tmp_path / "original")
+    replacement, _ = create_subject("Test", cases)
+    monkeypatch.setattr(store, "send2trash", lambda _: pytest.fail("replacement subject reached trash"))
+    with pytest.raises(ValueError, match="This subject changed"):
+        store.delete_subject(folder, expected_id=subject.id)
+    assert load_subject(folder) == replacement

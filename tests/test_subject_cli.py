@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from sn00p import cli, engine
+from sn00p import cli, engine, store
 from sn00p.models import Finding, ToolStatus
 from sn00p.store import load_subject, update_subject
 
@@ -168,7 +168,7 @@ def test_usage_errors_are_json(invoke, args):
 def test_agent_guide_commands_are_in_help(invoke):
     guide = (Path(__file__).resolve().parents[1] / "AGENTS.md").read_text(encoding="utf-8")
     commands = re.findall(r"^sn00p subject ([a-z-]+)\b.* --json$", guide, re.MULTILINE)
-    assert len(set(commands)) == 10
+    assert len(set(commands)) == 11
     root_help = CliRunner().invoke(cli.app, ["--help"], terminal_width=120)
     assert root_help.exit_code == 0 and re.search(r"\bsubject\b", re.sub(r"\x1b\[[0-9;]*m", "", root_help.stdout))
     subject_help = invoke("--help")
@@ -179,3 +179,44 @@ def test_agent_guide_commands_are_in_help(invoke):
         assert re.search(rf"\b{command}\b", plain)
         help_result = invoke(command, "--help")
         assert help_result.exit_code == 0 and "--json" in re.sub(r"\x1b\[[0-9;]*m", "", help_result.stdout)
+
+
+@pytest.mark.parametrize("answer", ["\n", "y\n"])
+def test_delete_prompt(directory, runs, invoke, monkeypatch, tmp_path, answer):
+    _data(invoke("add-fact", directory, "username", "jordan", "--json"))
+    os_trash = tmp_path / "trash"
+    monkeypatch.setattr(store, "send2trash", lambda folder: folder.rename(os_trash))
+    result = CliRunner().invoke(cli.app, ["subject", "delete", directory], input=answer)
+    assert result.exit_code == 0, result.output
+    assert 'Delete "Jordan Lee"? It has 1 fact, 1 finding and 1 run. It goes to the trash. [y/N]' in result.stdout
+    assert Path(directory).exists() == (answer == "\n")
+    assert os_trash.exists() == (answer == "y\n")
+
+
+def test_delete_json_requires_yes(directory, invoke, monkeypatch, tmp_path):
+    os_trash = tmp_path / "trash"
+    monkeypatch.setattr(store, "send2trash", lambda folder: folder.rename(os_trash))
+    refused = invoke("delete", directory, "--json")
+    assert refused.exit_code == 1
+    assert json.loads(refused.stdout) == {"error": "Pass --yes to confirm deletion with --json."}
+    assert Path(directory).is_dir()
+
+    assert _data(invoke("delete", directory, "--yes", "--json")) == {"deleted": directory, "method": "trash"}
+    assert (os_trash / "subject.json").is_file()
+
+
+def test_delete_cli_permanent_fallback(directory, invoke, monkeypatch):
+    def no_trash(_):
+        raise OSError("Trash unavailable")
+
+    monkeypatch.setattr(store, "send2trash", no_trash)
+    result = invoke("delete", directory, "--yes", "--json")
+    assert result.exit_code == 1
+    assert json.loads(result.stdout) == {
+        "error": "Could not move this subject to the trash. Use --permanent to delete it for good.",
+    }
+    assert Path(directory).is_dir()
+    assert _data(invoke("delete", directory, "--yes", "--permanent", "--json")) == {
+        "deleted": directory, "method": "deleted",
+    }
+    assert not Path(directory).exists()

@@ -19,6 +19,7 @@ dependencies = [
     "platformdirs",
     "pyyaml",
     "rich",
+    "send2trash",
     "textual",
     "textual-serve",
     "tldextract",

@@ -21,12 +21,14 @@ from textual.screen import ModalScreen, Screen
 from textual.timer import Timer
 from textual.widgets import Button, DataTable, Footer, Input, Label, Select, Static, TabbedContent, TabPane, Tabs
 
+from sn00p.config import Config, update_setting
 from sn00p.detect import detect
 from sn00p.findings import INFRASTRUCTURE_LABELS, is_infrastructure
 from sn00p.leads import Lead, leads_for
 from sn00p.models import Fact, Finding, Subject
 from sn00p.profile import PROFILE_EMPTY, PROFILE_SECTIONS, build_profile
 from sn00p.scoring import Match, score_finding
+from sn00p.store import TrashUnavailableError
 from sn00p.tui.backend import FACT_KINDS, Backend, EngineBackend, ToolEvent
 from sn00p.tui.web import WebWorkspace
 
@@ -116,16 +118,16 @@ def check_fact(kind: str, value: str) -> tuple[str | None, str]:
 class ConfirmScreen(ModalScreen[bool]):
     BINDINGS = [Binding("escape", "cancel", "Cancel")]
 
-    def __init__(self, message: str, confirm: str, cancel: str = "Cancel") -> None:
+    def __init__(self, message: str, confirm: str, cancel: str = "Cancel", *, danger: bool = False) -> None:
         super().__init__()
-        self.message, self.confirm, self.cancel = message, confirm, cancel
+        self.message, self.confirm, self.cancel, self.danger = message, confirm, cancel, danger
 
     def compose(self) -> ComposeResult:
         with Vertical(classes="dialog"):
-            yield Static(self.message)
+            yield Static(self.message, markup=False)
             with Horizontal(classes="dialog-buttons"):
                 yield Button(self.cancel, id="cancel")
-                yield Button(self.confirm, id="confirm", variant="primary")
+                yield Button(self.confirm, id="confirm", variant="error" if self.danger else "primary")
 
     def on_mount(self) -> None:
         self.query_one("#cancel", Button).focus()
@@ -210,6 +212,7 @@ def notice_parts(app: App) -> tuple:
 class SubjectListScreen(Screen):
     BINDINGS = [
         Binding("n", "new", "New subject"),
+        Binding("d", "delete", "Delete"),
         Binding("q", "app.quit", "Quit"),
     ]
 
@@ -252,6 +255,35 @@ class SubjectListScreen(Screen):
                 self.app.push_screen(SubjectScreen(folder, ask_first_fact=True))
 
         self.app.push_screen(NewSubjectScreen(), create)
+
+    def action_delete(self) -> None:
+        table = self.query_one("#subjects", DataTable)
+        if not table.row_count:
+            return
+        key = table.coordinate_to_cell_key(Coordinate(table.cursor_row, 0)).row_key
+        folder = Path(key.value)
+        try:
+            subject = self.app.backend.subject_for_deletion(folder)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            self.notify(str(error), severity="error")
+            return
+
+        def delete(confirmed: bool, *, permanent: bool = False) -> None:
+            if not confirmed:
+                return
+            try:
+                method = self.app.backend.delete_subject(folder, permanent=permanent, expected_id=subject.id)
+            except TrashUnavailableError:
+                self.app.push_screen(ConfirmScreen("No trash here. Delete for good?", confirm="Delete for good", danger=True),
+                                     lambda confirmed: delete(confirmed, permanent=True))
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                self.notify(str(error), severity="error")
+            else:
+                self.refresh_list()
+                message = f"Moved “{subject.label}” to the trash." if method == "trash" else f"Deleted “{subject.label}”."
+                self.notify(Text(message).markup)
+
+        self.app.push_screen(ConfirmScreen(subject.deletion_prompt(), confirm="Move to trash", danger=True), delete)
 
 
 # ---------------------------------------------------------------- one subject
@@ -963,6 +995,18 @@ class Sn00pApp(App):
         super().__init__()
         self.backend = backend or EngineBackend()
         self.subject_dir = subject_dir
+        theme = Config.load().theme
+        if theme is not None and theme in self.available_themes:
+            self.theme = theme
+
+    def watch_theme(self, old_theme: str, theme: str) -> None:
+        if self.is_running and old_theme != theme:
+            try:
+                update_setting("theme", theme)
+            except (OSError, ValueError):
+                self.notify(
+                    "Could not save the theme. Check that the settings file is writable.", severity="warning",
+                )
 
     update_notice: str | None = None
 

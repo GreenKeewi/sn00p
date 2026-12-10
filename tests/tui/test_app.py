@@ -11,8 +11,11 @@ from types import SimpleNamespace
 import pytest
 from rich.text import Text
 from textual.color import Color
+from textual.constants import DEFAULT_THEME
 from textual.widgets import DataTable, Input, Select, Static, TabbedContent, Tabs
 
+from sn00p import store
+from sn00p.config import Config
 from sn00p.findings import finding_id
 from sn00p.models import Credit, Fact, Finding, LauncherLink, Subject, ToolStatus
 from sn00p.profile import PROFILE_EMPTY
@@ -313,6 +316,116 @@ def test_web_binds_localhost_and_relaunches_tui(tmp_path):
     assert WEB_HOST == "127.0.0.1"
     command = web_command(tmp_path)
     assert "-m sn00p tui --subject" in command.replace('"', "")
+
+
+@pytest.fixture
+def deletion_case(monkeypatch, tmp_path):
+    monkeypatch.setenv("SN00P_HOME", str(tmp_path / "home"))
+    Config(update_check=False).save()
+    backend = EngineBackend()
+    return backend, backend.create_subject("Test subject")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("size", [(120, 40), (42, 27)])
+async def test_delete_highlighted_subject(deletion_case, monkeypatch, tmp_path, size):
+    backend, folder = deletion_case
+    keep = backend.create_subject("Keep this")
+    trash = tmp_path / "trash"
+    monkeypatch.setattr(store, "send2trash", lambda source: source.rename(trash))
+    app = Sn00pApp(backend=backend)
+    notices = []
+    monkeypatch.setattr(app, "notify", lambda message, **_: notices.append(message))
+
+    async with app.run_test(size=size) as pilot:
+        table = app.screen.query_one("#subjects", DataTable)
+        table.move_cursor(row=next(i for i, row in enumerate(rows(app, "subjects")) if row[0] == "Test subject"))
+        await pilot.press("d")
+        assert isinstance(app.screen, ConfirmScreen)
+        assert app.screen.focused.id == "cancel"
+        assert app.screen.message == 'Delete "Test subject"? It has 0 facts, 0 findings and 0 runs. It goes to the trash.'
+        confirm = app.screen.query_one("#confirm")
+        assert confirm.region.right <= size[0]
+        assert confirm.region.bottom <= size[1]
+        await pilot.press("tab", "enter")
+        assert isinstance(app.screen, SubjectListScreen)
+        assert [row[0] for row in rows(app, "subjects")] == ["Keep this"]
+        assert notices == ["Moved “Test subject” to the trash."]
+
+    assert not folder.exists()
+    assert (trash / "subject.json").is_file()
+    assert keep.is_dir()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("key", ["escape", "enter"])
+async def test_delete_cancel_keeps_subject(deletion_case, monkeypatch, key):
+    backend, folder = deletion_case
+    monkeypatch.setattr(store, "send2trash", lambda _: pytest.fail("cancelled deletion reached trash"))
+    app = Sn00pApp(backend=backend)
+    async with app.run_test() as pilot:
+        await pilot.press("d", key)
+        assert isinstance(app.screen, SubjectListScreen)
+        assert len(rows(app, "subjects")) == 1
+    assert folder.is_dir()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("confirm_permanent", [False, True])
+async def test_delete_tui_asks_again_when_trash_fails(deletion_case, monkeypatch, confirm_permanent):
+    backend, folder = deletion_case
+
+    def no_trash(_):
+        raise OSError("Trash unavailable")
+
+    monkeypatch.setattr(store, "send2trash", no_trash)
+    app = Sn00pApp(backend=backend)
+    async with app.run_test() as pilot:
+        await pilot.press("d", "tab", "enter")
+        assert isinstance(app.screen, ConfirmScreen)
+        assert app.screen.message == "No trash here. Delete for good?"
+        assert app.screen.focused.id == "cancel"
+        assert folder.is_dir()
+        if confirm_permanent:
+            await pilot.press("tab", "enter")
+        else:
+            await pilot.press("escape")
+        assert isinstance(app.screen, SubjectListScreen)
+        assert len(rows(app, "subjects")) == (0 if confirm_permanent else 1)
+    assert folder.is_dir() is not confirm_permanent
+
+
+@pytest.mark.asyncio
+async def test_theme_picker_saves_and_restores_theme(jordan, monkeypatch, tmp_path):
+    backend, _ = jordan
+    monkeypatch.setenv("SN00P_HOME", str(tmp_path / "home"))
+    Config(concurrency=2).save()
+    app = Sn00pApp(backend=backend)
+    theme = "textual-light" if app.theme != "textual-light" else "textual-dark"
+    async with app.run_test(size=(120, 40)) as pilot:
+        assert Config.load().theme is None
+        app.action_change_theme()
+        await pilot.press(*theme)
+        await pilot.press("enter")
+        assert app.theme == theme
+        assert Config.load().theme == theme
+        assert Config.load().concurrency == 2
+
+    restarted = Sn00pApp(backend=backend)
+    assert restarted.theme == theme
+    async with restarted.run_test(size=(42, 27)):
+        assert restarted.current_theme.name == theme
+
+
+@pytest.mark.asyncio
+async def test_unknown_saved_theme_uses_textual_default(jordan, monkeypatch, tmp_path):
+    backend, _ = jordan
+    monkeypatch.setenv("SN00P_HOME", str(tmp_path / "home"))
+    Config(theme="missing-theme").save()
+    app = Sn00pApp(backend=backend)
+    async with app.run_test():
+        assert app.theme == DEFAULT_THEME
+        assert Config.load().theme == "missing-theme"
 
 
 # ---------------------------------------------------------------- browser mode guard

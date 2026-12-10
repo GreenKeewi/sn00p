@@ -386,20 +386,29 @@ def config_set(key: str, value: str) -> None:
 
 
 @config_app.command("get")
-def config_get() -> None:
+def config_get(key: Annotated[str | None, typer.Argument()] = None) -> None:
     """Show settings and masked API credentials."""
     try:
         config = Config.load()
+        settings = {}
         if config.proxy:
             parts = urlsplit(config.proxy)
             if "@" in parts.netloc:
                 parts = parts._replace(netloc="****@" + parts.netloc.rsplit("@", 1)[1])
-            typer.echo(f"proxy = {parts.geturl()}")
+            settings["proxy"] = parts.geturl()
         if config.cases_dir is not None:
-            typer.echo("cases_dir = " + json.dumps(str(config.cases_dir), ensure_ascii=False))
-        typer.echo(f"concurrency = {config.concurrency}")
-        typer.echo(f"update_check = {'on' if config.update_check else 'off'}")
+            settings["cases_dir"] = json.dumps(str(config.cases_dir), ensure_ascii=False)
+        settings["concurrency"] = str(config.concurrency)
+        settings["update_check"] = "on" if config.update_check else "off"
+        settings["theme"] = config.theme if config.theme is not None else "default"
+        for name, value in settings.items():
+            if key is None or key == name:
+                typer.echo(f"{name} = {value}")
+        if key is not None and not key.endswith("_key"):
+            return
         for name in api_key_names():
+            if key is not None and key != name:
+                continue
             secret = get_api_key(name)
             if secret is not None:
                 suffix = secret[-4:] if len(secret) > 4 else ""
