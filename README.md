@@ -1,6 +1,6 @@
 # sn00p
 
-sn00p is an OSINT workbench for Windows, macOS and Linux ([greenkeewi.github.io/sn00p](https://greenkeewi.github.io/sn00p/)). It does no lookups of its own. It
+sn00p is an OSINT workbench for Windows, macOS and Linux ([sn00p.harshs.dev](https://sn00p.harshs.dev)). It does no lookups of its own. It
 runs well-known open-source OSINT tools for you, merges what they find, and links every
 relevant site from the [OSINT Framework](https://osintframework.com). Everything it uses is
 credited below, in every report, and in `sn00p credits`.

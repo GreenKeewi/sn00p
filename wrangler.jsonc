@@ -1,0 +1,9 @@
+{
+  // Static site only (no Worker script): `python scripts/build_site.py _site && npx wrangler deploy`
+  "name": "sn00p-site",
+  "compatibility_date": "2026-12-10",
+  "assets": {
+    "directory": "./_site"
+  },
+  "routes": [{ "pattern": "sn00p.harshs.dev", "custom_domain": true }]
+}
