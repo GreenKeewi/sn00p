@@ -20,7 +20,7 @@ def test_loads_good_manifest(tmp_path):
     assert manifest.repo == "https://example.com/sample"
     assert manifest.version == "1.2.3"
     assert manifest.install == PythonInstall(package="sample==1.2.3", entrypoint="sample")
-    assert manifest.parser == "sample_parser"
+    assert manifest.parser == "exiftool"
     assert manifest.timeout_s == 300
     assert manifest.proxy_flag == ["--proxy", "{proxy}"]
     assert manifest.success_exit_codes == [0]
@@ -104,3 +104,17 @@ def test_rejects_invalid_ruling_fields(extra, reason, tmp_path):
 
 def test_default_manifest_directory_is_optional():
     assert isinstance(load_manifests(), dict)
+
+
+def test_rejects_unregistered_parser(tmp_path):
+    path = tmp_path / "bad_parser.yaml"
+    raw = (FIXTURES / "good.yaml").read_text(encoding="utf-8")
+    path.write_text(
+        raw.replace("parser: exiftool", "parser: unregistered_parser"),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ManifestError, match="unknown parser id 'unregistered_parser'") as error:
+        load_manifests(tmp_path)
+
+    assert error.value.path == path

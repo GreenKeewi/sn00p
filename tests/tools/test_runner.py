@@ -23,11 +23,12 @@ def manifest(tmp_path, monkeypatch):
     monkeypatch.setenv("TRAWL_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(runner, "executable_for", lambda _: Path(sys.executable))
     monkeypatch.setattr(runner, "is_installed", lambda _: True)
-    _fake_parser(monkeypatch, lambda *_: SimpleNamespace(findings=[]))
     manifest_dir = tmp_path / "manifests"
     manifest_dir.mkdir()
     (manifest_dir / "tool.yaml").write_bytes((FIXTURES / "manifests/good.yaml").read_bytes())
-    return replace(load_manifests(manifest_dir)["Sample Utility"], name="fake")
+    manifest = load_manifests(manifest_dir)["Sample Utility"]
+    _fake_parser(monkeypatch, lambda *_: SimpleNamespace(findings=[]))
+    return replace(manifest, name="fake", parser="sample_parser")
 
 
 @pytest.fixture
