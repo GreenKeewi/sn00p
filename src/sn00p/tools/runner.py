@@ -52,6 +52,9 @@ class RunEvent:
     tool: str
     phase: Literal["start", "done"]
     status: ToolStatus | None
+    mode: str = "default"
+    total: int | None = None
+    new_findings: int | None = None
 
 
 def _raw_dir(opts: RunOptions, manifest: ToolManifest, mode: ToolMode) -> Path:
@@ -251,7 +254,7 @@ async def _execute(
         with job as terminate_job:
             stopped, truncated, tail = await _capture(
                 process, raw_dir, run.manifest.timeout_s, stop,
-                lambda: on_event(RunEvent(name, "start", None)), terminate_job,
+                lambda: on_event(RunEvent(name, "start", None, mode=run.mode.name)), terminate_job,
             )
     except (OSError, ValueError):
         return ToolStatus(name, "failed", "could not start or capture tool", monotonic() - started)
@@ -296,7 +299,7 @@ async def run_tools(
         async with slots:
             status = await _execute(run, opts, handle, stop, on_event)
             handle.statuses.append(status)
-            on_event(RunEvent(status.tool, "done", status))
+            on_event(RunEvent(status.tool, "done", status, mode=run.mode.name))
 
     workers = asyncio.gather(*(run_one(run) for run in planned), return_exceptions=True)
     try:
