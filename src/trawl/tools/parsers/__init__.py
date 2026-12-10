@@ -7,6 +7,8 @@ from trawl.tools.parsers.dnstwist import parse_dnstwist
 from trawl.tools.parsers.exiftool import parse_exiftool
 from trawl.tools.parsers.subfinder import parse_subfinder
 from trawl.tools.parsers.theharvester import parse_theharvester
+from trawl.tools.parsers.holehe import parse_holehe
+from trawl.tools.parsers.phoneinfoga import parse_phoneinfoga
 
 
 @dataclass
@@ -29,6 +31,8 @@ REGISTRY: dict[str, Callable[[ParseContext], list[Finding]]] = {
     "theharvester": parse_theharvester,
     "subfinder": parse_subfinder,
     "dnstwist": parse_dnstwist,
+    "holehe": parse_holehe,
+    "phoneinfoga": parse_phoneinfoga,
 }
 
 
