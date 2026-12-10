@@ -48,22 +48,22 @@ def _print_links(links: list[LauncherLink], show_all: bool) -> None:
         category = link.category_path[0] if link.category_path else "General"
         categories.setdefault(category, []).append(link)
 
-    for hint in sorted({link.paste_hint for link in links if link.paste_hint}):
-        console.print(Text(hint, style="dim"))
+    hints = sorted({link.paste_hint.partition(": ")[2] for link in links if link.paste_hint})
+    if hints:
+        console.print(Text("Links marked * open the site's homepage; search there for: " + ", ".join(hints), style="dim"))
 
     for category, rows in categories.items():
-        table = Table(title=Text(category), title_justify="left", box=None)
-        table.add_column("name", ratio=2)
-        table.add_column("link", ratio=4, overflow="fold")
-        table.add_column("tags", ratio=1)
+        table = Table(title=Text(category, style="bold"), title_justify="left", box=None, pad_edge=False)
+        table.add_column("name", no_wrap=True, max_width=28)
+        table.add_column("tags", no_wrap=True, style="dim")
+        table.add_column("link", overflow="fold")
         for link in rows if show_all else rows[:15]:
-            signup = {True: "signup", False: "no signup", None: None}[link.registration]
-            tags = ", ".join(tag for tag in (link.pricing, signup, link.opsec) if tag)
-            destination = Text(link.url)
+            signup = {True: "signup", False: None, None: None}[link.registration]
+            tags = " ".join(tag for tag in (link.pricing, signup, link.opsec if link.opsec == "active" else None) if tag)
+            destination = Text(link.url, style=f"link {link.url}")
             if link.paste_hint:
-                instruction = link.paste_hint.partition(":")[0].lower()
-                destination.append(f" ({instruction})", style="dim")
-            table.add_row(Text(link.name), destination, Text(tags))
+                destination.append(" *", style="dim")
+            table.add_row(Text(link.name), Text(tags), destination)
         console.print(table)
         if not show_all and len(rows) > 15:
             console.print(f"+{len(rows) - 15} more (use --all)")

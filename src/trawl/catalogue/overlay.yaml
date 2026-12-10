@@ -87,22 +87,6 @@
   credit_license: Service terms apply (license not listed)
   verified: '2026-12-09'
 - extra:
-    name: Kernel.org author search
-    url: https://git.kernel.org/
-    category_path:
-    - Username
-    - Overlay
-    status: live
-    pricing: free
-    registration: false
-    opsec: passive
-    input: username
-  query_template:
-    username: https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/log/?qt=author&q={value}
-  credit_author: kernel.org
-  credit_license: Service terms apply (license not listed)
-  verified: '2026-12-09'
-- extra:
     name: Codeberg user search
     url: https://codeberg.org/
     category_path:

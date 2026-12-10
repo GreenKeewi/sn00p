@@ -55,7 +55,7 @@ def test_links_table_preserves_paste_guidance(fixture_launcher):
     result = fixture_launcher.invoke(cli.app, ["links", "torvalds"])
 
     assert result.exit_code == 0, result.output
-    assert "Paste username: torvalds" in result.stdout
+    assert "search there for: torvalds" in result.stdout
 
 
 def test_links_table_caps_rows_per_category(monkeypatch, tmp_path):
