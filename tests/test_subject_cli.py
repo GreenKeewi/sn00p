@@ -178,4 +178,4 @@ def test_agent_guide_commands_are_in_help(invoke):
     for command in commands:
         assert re.search(rf"\b{command}\b", plain)
         help_result = invoke(command, "--help")
-        assert help_result.exit_code == 0 and "--json" in help_result.stdout
+        assert help_result.exit_code == 0 and "--json" in re.sub(r"\x1b\[[0-9;]*m", "", help_result.stdout)

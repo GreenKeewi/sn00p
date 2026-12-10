@@ -502,7 +502,7 @@ async def test_elapsed_time_ticks_and_each_tool_reports_findings(jordan, monkeyp
         assert any("example.net/jordan" in row[1] for row in rows(app, "findings"))
         assert "running 1 of 3" in str(progress.render())
         finish.set()
-        await app.workers.wait_for_complete()
+        await app.workers.wait_for_complete([w for w in app.workers if w.group == "runs"])
         assert progress.display and "done · 2 ok, 1 skipped" in str(progress.render())
         await pilot.pause(3.1)
         assert not progress.display
