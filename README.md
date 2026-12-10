@@ -59,6 +59,9 @@ Each subject is a folder (in `Documents/sn00p` by default, change it with
 `sn00p config set cases_dir <folder>`). It holds `subject.json`, the raw output of every tool
 run, and `report.html`, `report.md` and `report.json`, which update as you work.
 
+Use `sn00p subject --help` for scripting and agent workflows. The [agent guide](AGENTS.md)
+documents the commands, JSON output, and subject files.
+
 ## Is it the right person?
 
 sn00p can't tell you that for certain, and it never claims to. A shared username proves
