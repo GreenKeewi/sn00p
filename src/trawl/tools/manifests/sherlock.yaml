@@ -1,0 +1,39 @@
+# Sherlock 0.16.2 (GitHub release v0.16.2, 2026-09-08; PyPI sherlock-project 0.16.2,
+# Python >=3.9,<4.0). MIT. Creator Siddharth Dushantha, maintained by the Sherlock Project
+# (PyPI maintainer Paul Pfeister). Verified 2026-12-09 via PyPI JSON and `gh api`.
+#   https://pypi.org/pypi/sherlock-project/json
+#   https://github.com/sherlock-project/sherlock/releases/tag/v0.16.2
+# Output: no JSON export; `--csv` writes `<username>.csv` into the working directory,
+# which the runner sets to this tool's own raw dir. `--local` uses the bundled site list
+# (no manifest download). Passive: it only requests profile URLs on third-party sites;
+# NSFW sites stay excluded without `--nsfw`. `--` stops a username being read as a flag.
+# Proxy: `--proxy` is not applied to the startup GitHub release check, but every request
+# (release check and site checks) goes through `requests` with trust_env on, so the
+# HTTP(S)_PROXY / ALL_PROXY env vars cover all traffic. Checked against the installed
+# 0.16.2 source and by running with a dead http:// and socks5h:// env proxy: the release
+# check and both site checks failed at the proxy, none went direct. Hence `proxy: env`.
+# A full run over ~400 sites took about 3 minutes here, so the timeout is 10 minutes.
+name: sherlock
+author: Siddharth Dushantha and the Sherlock Project
+license: MIT
+repo: https://github.com/sherlock-project/sherlock
+description: Find accounts that use a username across hundreds of sites.
+version: "0.16.2"
+maintained: true
+install:
+  kind: python
+  package: sherlock-project
+  python: "3.12"
+  entrypoint: sherlock
+command: ["{exe}", "--csv", "--no-color", "--local", "--timeout", "15", "--", "{value}"]
+modes:
+  - name: default
+    opsec: passive
+    args: []
+    target_kinds: [username]
+output: file_csv
+output_file: null
+parser: sherlock
+timeout_s: 600
+platforms: [windows, macos, linux]
+proxy: env
