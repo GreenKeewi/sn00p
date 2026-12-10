@@ -349,3 +349,16 @@ def test_cancel_marks_interrupted_and_kills(manifest, options, process_guard):
         ("fake", "start"), ("fake", "done"), ("queued", "done"),
     ]
     assert not (options.out_dir / "raw/queued").exists()
+
+
+def test_tools_cannot_pip_install_into_a_global_python(tmp_path, monkeypatch):
+    from trawl.tools import runner as runner_module
+    from trawl.tools.manifest import load_manifests as load
+    manifest = load()["holehe"]
+    monkeypatch.setattr(runner_module, "is_installed", lambda m: True)
+    monkeypatch.setattr(runner_module, "executable_for", lambda m: tmp_path / "holehe")
+    from trawl.models import Target
+    from trawl.proxy import ProxySettings
+    opts = runner_module.RunOptions(False, None, set(), ProxySettings(None), 1, tmp_path)
+    planned, _ = runner_module.plan_run(Target("email", "a@b.co", "a@b.co"), {"holehe": manifest}, opts)
+    assert planned[0].env["PIP_REQUIRE_VIRTUALENV"] == "1"

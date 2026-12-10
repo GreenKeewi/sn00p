@@ -89,4 +89,4 @@ def test_theharvester_manifest_valid():
     sources = passive[0].args[passive[0].args.index("-b") + 1].split(",")
     assert "all" not in sources and "shodanInternetDB" not in sources and "duckduckgo" not in sources
     assert not any(flag in arg for arg in (*manifest.command, *passive[0].args) for flag in ("-c", "-r", "-t", "-n"))
-    assert {mode.name for mode in manifest.modes_for("domain", active=True)} == {"default", "dns-brute", "dns-resolve"}
+    assert {mode.name for mode in manifest.modes_for("domain", active=True)} == {"dns-brute", "dns-resolve"}  # dns-resolve replaces default

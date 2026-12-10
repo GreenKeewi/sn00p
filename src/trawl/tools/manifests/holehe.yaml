@@ -41,6 +41,7 @@ modes:
     target_kinds: [email]
   - name: active
     opsec: active
+    replaces: default
     args: ["--", "{value}"]
     target_kinds: [email]
 output: file_csv

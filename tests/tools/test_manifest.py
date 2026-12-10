@@ -118,3 +118,12 @@ def test_rejects_unregistered_parser(tmp_path):
         load_manifests(tmp_path)
 
     assert error.value.path == path
+
+
+def test_active_mode_replaces_passive_mode_instead_of_running_both():
+    manifests = load_manifests()
+    holehe = manifests["holehe"]
+    assert [m.name for m in holehe.modes_for("email", active=False)] == ["default"]
+    assert [m.name for m in holehe.modes_for("email", active=True)] == ["active"]
+    harvester = manifests["theHarvester"]
+    assert [m.name for m in harvester.modes_for("domain", active=True)] == ["dns-brute", "dns-resolve"]

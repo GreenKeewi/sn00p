@@ -96,7 +96,9 @@ def plan_run(
                 platform = "this platform"
             statuses.append(ToolStatus(name, "unavailable", f"unavailable on {platform}", 0))
             continue
-        proxied = apply_proxy(manifest, [], os.environ.copy(), opts.proxy)
+        # Some tools try to pip-upgrade themselves; never let that touch a global Python.
+        base_env = {**os.environ, "PIP_REQUIRE_VIRTUALENV": "1", "PIP_NO_INPUT": "1"}
+        proxied = apply_proxy(manifest, [], base_env, opts.proxy)
         if proxied is None:
             statuses.append(ToolStatus(name, "skipped", "skipped: can't be proxied", 0))
             continue

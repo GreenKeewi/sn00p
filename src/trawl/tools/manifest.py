@@ -15,6 +15,7 @@ class ToolMode:
     opsec: Literal["passive", "active"]
     args: list[str]
     target_kinds: list[str]
+    replaces: str | None = None  # an active mode that supersedes a passive one (don't run both)
 
 
 @dataclass(frozen=True)
@@ -63,10 +64,12 @@ class ToolManifest:
     maintained: bool = True
 
     def modes_for(self, kind: str, active: bool) -> list[ToolMode]:
-        return [
+        chosen = [
             mode for mode in self.modes
             if kind in mode.target_kinds and (active or mode.opsec == "passive")
         ]
+        replaced = {mode.replaces for mode in chosen if mode.replaces}
+        return [mode for mode in chosen if mode.name not in replaced]
 
 
 class ManifestError(ValueError):
@@ -139,7 +142,12 @@ def _mode(data: dict) -> ToolMode:
     kinds = _strings(data, "target_kinds")
     if not kinds or set(kinds) - TOOL_TYPES:
         raise ValueError("mode target_kinds must contain supported tool target types")
-    return ToolMode(_text(data, "name"), _choice(data, "opsec", {"passive", "active"}), _strings(data, "args"), kinds)
+    replaces = data.get("replaces")
+    if replaces is not None and not isinstance(replaces, str):
+        raise ValueError("mode replaces must be a mode name")
+    return ToolMode(
+        _text(data, "name"), _choice(data, "opsec", {"passive", "active"}), _strings(data, "args"), kinds, replaces,
+    )
 
 
 def _parse(data: dict) -> ToolManifest:

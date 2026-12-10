@@ -50,6 +50,7 @@ modes:
     target_kinds: [domain]
   - name: dns-resolve
     opsec: active
+    replaces: default
     args: ["-b", "certspotter,commoncrawl,crtsh,hackertarget,otx,rapiddns,robtex,subdomaincenter,thc,urlscan,waybackarchive", "-r"]
     target_kinds: [domain]
 output: file_json
