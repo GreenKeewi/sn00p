@@ -1,0 +1,65 @@
+# subfinder v2.17.0 (2026-10-08) by the ProjectDiscovery team, MIT.
+# Release assets and goreleaser config: https://github.com/projectdiscovery/subfinder/releases/tag/v2.17.0
+# https://github.com/projectdiscovery/subfinder/blob/v2.17.0/.goreleaser.yml (zip for every OS,
+# executable at the archive root). SHA-256 values copied from subfinder_2.17.0_checksums.txt.
+#
+# Output: -oJ writes one JSON object per subdomain to stdout: {"host","input","source"}, or
+# {"host","input","sources":[...]} with -cs (pkg/runner/outputter.go). -silent drops the banner,
+# -nc drops colour and -duc skips the ProjectDiscovery update check.
+#
+# Opsec: default is passive, third-party sources only. -nW/-active resolves every result and is
+# not offered. Proxy: -proxy URL sets the transport proxy for all source requests
+# (pkg/subscraping/agent.go); HTTP(S)_PROXY is ignored, so proxy: flag.
+# API keys live in os.UserConfigDir()/subfinder/provider-config.yaml, which it creates on first run.
+name: subfinder
+author: ProjectDiscovery
+license: MIT
+repo: https://github.com/projectdiscovery/subfinder
+description: Find subdomains of a domain from passive sources.
+version: "2.17.0"
+maintained: true
+install:
+  kind: binary
+  assets:
+    windows-x86_64:
+      url: https://github.com/projectdiscovery/subfinder/releases/download/v2.17.0/subfinder_2.17.0_windows_amd64.zip
+      sha256: a3fd612928d591fb31c1e59a2e06055e364421ba32251e553073f5673a2d3103
+      archive: zip
+      exe_path: subfinder.exe
+    windows-arm64:
+      url: https://github.com/projectdiscovery/subfinder/releases/download/v2.17.0/subfinder_2.17.0_windows_arm64.zip
+      sha256: 579f8dc7b5bb3da01672fb8b48ba1c232002fe20d1f22d3ddf4b952790f65fe9
+      archive: zip
+      exe_path: subfinder.exe
+    macos-x86_64:
+      url: https://github.com/projectdiscovery/subfinder/releases/download/v2.17.0/subfinder_2.17.0_macOS_amd64.zip
+      sha256: 75bf5990b409c6fd1116c81cd64fbdfd2cfd5bfb1f43542035b42344cb9fdffa
+      archive: zip
+      exe_path: subfinder
+    macos-arm64:
+      url: https://github.com/projectdiscovery/subfinder/releases/download/v2.17.0/subfinder_2.17.0_macOS_arm64.zip
+      sha256: 012d6ff91ef932ac6d1a321fb5735cf1412168d163e6adbc6cbe5fc42fe03c3b
+      archive: zip
+      exe_path: subfinder
+    linux-x86_64:
+      url: https://github.com/projectdiscovery/subfinder/releases/download/v2.17.0/subfinder_2.17.0_linux_amd64.zip
+      sha256: a39c3e5c7a26ef3c430915c4d6cbf7716a00f26769a75e9405aba796142eba37
+      archive: zip
+      exe_path: subfinder
+    linux-arm64:
+      url: https://github.com/projectdiscovery/subfinder/releases/download/v2.17.0/subfinder_2.17.0_linux_arm64.zip
+      sha256: 24913d49dddc1d3a5e99a4a7580da5be980959b9415b96f52c4f7f4124392190
+      archive: zip
+      exe_path: subfinder
+command: ["{exe}", "-d", "{value}", "-silent", "-nc", "-duc", "-oJ"]
+modes:
+  - name: default
+    opsec: passive
+    args: []
+    target_kinds: [domain]
+output: stdout_json
+parser: subfinder
+timeout_s: 660
+platforms: [windows, macos, linux]
+proxy: flag
+proxy_flag: ["-proxy", "{proxy}"]
