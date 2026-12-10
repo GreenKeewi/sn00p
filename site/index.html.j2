@@ -1,0 +1,52 @@
+{% extends "_base.html.j2" %}
+{% block main %}
+<section>
+  <p>sn00p is an OSINT workbench for Windows, macOS and Linux. It doesn't do lookups of its own: it installs and runs the open-source tools people already use ({{ tool_names }}), merges what they find, and links every relevant site from the <a href="https://osintframework.com">OSINT Framework</a>.</p>
+  <p>You enter what you know about one person or thing. sn00p runs every tool that can use each fact, then shows why each result might be them, or might not. Nothing is followed up until you say so.</p>
+</section>
+
+<section>
+  <figure>
+    <img src="images/tui.png" width="1400" height="805" alt="The sn00p workspace: facts and tool runs on top, findings below, each with the reason it might be the subject.">
+    <figcaption class="sub">the workspace (demo subject). facts top left, tools top right, results below with why each might be them. y / n to mark.</figcaption>
+  </figure>
+</section>
+
+<section class="wide" id="install">
+  <h2>install</h2>
+  <div class="sub">windows (powershell)</div>
+  <pre>irm https://raw.githubusercontent.com/{{ slug }}/main/install/install.ps1 | iex</pre>
+  <div class="sub">macos / linux</div>
+  <pre>curl -LsSf https://raw.githubusercontent.com/{{ slug }}/main/install/install.sh | sh</pre>
+  <div class="sub">no python needed. tools install the first time a fact needs them, each in its own folder. read the scripts first: <a href="{{ repo }}/blob/main/install/install.ps1">install.ps1</a>, <a href="{{ repo }}/blob/main/install/install.sh">install.sh</a>. already use uv? <code>uv tool install git+{{ repo }}</code></div>
+</section>
+
+<section class="wide" id="tools">
+  <h2>tools it runs</h2>
+  <ol class="tools">
+  {% for tool in tools %}
+    <li><span class="line">{{ tool.name }} — {{ tool.description }} <span class="sub">(<a href="{{ tool.repo }}">{{ tool.repo_label }}</a>)</span></span><br>
+    <span class="sub">{{ tool.takes }} | {{ tool.version }} | {{ tool.license }} | by {{ tool.author }}{% if not tool.maintained %} | unmaintained{% endif %} | {{ tool.proxy }}</span></li>
+  {% endfor %}
+  </ol>
+</section>
+
+<section id="matching">
+  <h2>is it the right person?</h2>
+  <p>sn00p can't know that, and never claims to. A shared username proves nothing. Each result is checked against your other facts and says why:</p>
+  <pre class="plain">●●●  strong       e.g. the profile shows the name and city you entered
+●●○  possible     one thing matches
+●○○  unverified   it only shares the username</pre>
+  <p>You mark results <b>y</b> (it's them) or <b>n</b> (not them). New emails, usernames and phone numbers found along the way wait as leads until you add them.</p>
+</section>
+
+<section id="passive">
+  <h2>passive by default</h2>
+  <p>Checks that touch the target's own systems only run when you turn on active mode. With a proxy or Tor set, any tool that can't route all of its traffic through it is skipped, never run from your connection.</p>
+</section>
+
+<section id="responsible">
+  <h2>use it responsibly</h2>
+  <p>Laws on collecting personal data vary. Treat every result as a lead to check, not a fact, and don't use sn00p to harass, stalk or expose anyone.</p>
+</section>
+{% endblock %}

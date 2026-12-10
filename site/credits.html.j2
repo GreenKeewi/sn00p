@@ -1,0 +1,39 @@
+{% extends "_base.html.j2" %}
+{% block main %}
+<section>
+  <h1>credits</h1>
+  <p>sn00p is glue. The real work is done by these projects and their authors. The same list ships with every report and with <code>sn00p credits</code>.</p>
+</section>
+
+<section class="wide">
+  <h2>tools sn00p runs</h2>
+  <p class="sub">downloaded from each project's official source at a pinned version and run as a separate program. their code is not part of sn00p, and each keeps its own license.</p>
+  <table class="credits">
+    <tr><th>tool</th><th>author</th><th>license</th><th>version</th></tr>
+    {% for tool in tools %}
+    <tr><td><a href="{{ tool.repo }}">{{ tool.name }}</a></td><td>{{ tool.author }}</td><td>{{ tool.license }}</td><td>{{ tool.version }}</td></tr>
+    {% endfor %}
+  </table>
+</section>
+
+<section class="wide">
+  <h2>site catalogue</h2>
+  <p>The sites in the Links tab and in reports come from <a href="https://github.com/lockfale/OSINT-Framework">OSINT Framework</a> by lockfale, MIT license. sn00p bundles a copy for offline use and refreshes it weekly.</p>
+</section>
+
+<section class="wide">
+  <h2>search sites</h2>
+  <p class="sub">sites sn00p can link straight to a search. each belongs to its operator, and their terms apply.</p>
+  <table class="credits">
+    <tr><th>site</th><th>operator</th></tr>
+    {% for site in sites %}
+    <tr><td><a href="{{ site.url }}">{{ site.name }}</a></td><td>{{ site.author }}</td></tr>
+    {% endfor %}
+  </table>
+</section>
+
+<section class="wide">
+  <h2>built with</h2>
+  <p>{% for name, url in built_with %}<a href="{{ url }}">{{ name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+</section>
+{% endblock %}

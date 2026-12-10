@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<meta name="description" content="sn00p: an open-source OSINT workbench that runs the tools you already use and credits all of them.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="page">
+<div id="bar">
+  <span class="logo">s</span>
+  <a class="name" href="index.html">sn00p</a>
+  <span><a href="index.html#install">install</a> | <a href="index.html#tools">tools</a> | <a href="{{ repo }}#readme">docs</a> | <a href="credits.html">credits</a> | <a href="changelog.html">changelog</a> | <a href="{{ repo }}">github</a></span>
+  <span class="spacer"></span>
+  <span>v{{ version }}</span>
+</div>
+<main>
+{% block main %}{% endblock %}
+</main>
+<footer>
+  <p class="links"><a href="{{ repo }}#readme">docs</a> | <a href="credits.html">credits</a> | <a href="changelog.html">changelog</a> | <a href="{{ repo }}">github</a> | <a href="{{ repo }}/security">security</a> | <a href="{{ repo }}/blob/main/LICENSE">Apache-2.0</a></p>
+  <p class="sub">site catalogue from <a href="https://github.com/lockfale/OSINT-Framework">OSINT Framework</a> by lockfale (MIT). every tool keeps its own license and belongs to its authors.</p>
+</footer>
+</div>
+</body>
+</html>
