@@ -1,3 +1,4 @@
+import sys
 import asyncio
 import json
 import os
@@ -48,6 +49,22 @@ class _TrawlGroup(TyperGroup):
                 args = [_TARGET_COMMAND, *args]
         return super().parse_args(ctx, args)
 
+
+
+
+def _tolerate_unencodable_output() -> None:
+    # A legacy console code page or a redirected pipe (e.g. cp1252 on Windows) can't encode
+    # symbols like ✓. Print a replacement character instead of crashing after a long run.
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(errors="replace")
+            except (ValueError, OSError):
+                pass
+
+
+_tolerate_unencodable_output()
 
 app = typer.Typer(cls=_TrawlGroup, subcommand_metavar="TARGET [OPTIONS] | COMMAND [ARGS]...")
 config_app = typer.Typer(help="Manage local settings and API credentials.")
