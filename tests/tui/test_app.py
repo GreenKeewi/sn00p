@@ -301,3 +301,43 @@ def test_web_binds_localhost_and_relaunches_tui(tmp_path):
     assert WEB_HOST == "127.0.0.1"
     command = web_command(tmp_path)
     assert "-m trawl tui --subject" in command.replace('"', "")
+
+
+# ---------------------------------------------------------------- browser mode guard
+
+from trawl.tui.web import check_request  # noqa: E402
+
+TOKEN, PORT = "s3cret-token", 8566
+OK_HOST, OK_ORIGIN = f"127.0.0.1:{PORT}", f"http://127.0.0.1:{PORT}"
+
+
+def guard(**overrides):
+    request = dict(host=OK_HOST, origin=OK_ORIGIN, cookie=TOKEN, query_token=None, path="/ws",
+                   token=TOKEN, port=PORT)
+    request.update(overrides)
+    return check_request(**request)
+
+
+def test_web_guard_allows_same_origin_with_cookie():
+    assert guard().allowed
+
+
+def test_web_guard_blocks_other_websites():
+    assert not guard(origin="https://evil.example").allowed
+    assert not guard(origin="http://127.0.0.1:9999").allowed
+
+
+def test_web_guard_blocks_dns_rebinding_host():
+    assert not guard(host="evil.example:8566").allowed
+
+
+def test_web_guard_requires_token():
+    assert not guard(cookie=None).allowed
+    assert not guard(cookie="wrong").allowed
+    assert not guard(path="/ws", origin=None).allowed
+
+
+def test_web_guard_launch_link_sets_cookie_once():
+    verdict = guard(path="/", origin=None, cookie=None, query_token=TOKEN)
+    assert verdict.allowed and verdict.set_cookie
+    assert not guard(path="/ws", cookie=None, query_token=TOKEN).allowed  # token only accepted on the page

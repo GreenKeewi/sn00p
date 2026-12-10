@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-WEB_HOST = "127.0.0.1"  # never expose the UI beyond this machine
+from trawl.tui.web import WEB_HOST  # never expose the UI beyond this machine
 
 
 def web_command(subject_dir: Path | None) -> str:
@@ -20,10 +20,13 @@ def web_command(subject_dir: Path | None) -> str:
 
 def run_tui(subject_dir: Path | None = None, web: bool = False, port: int = 8566) -> None:
     if web:
-        from textual_serve.server import Server
+        from trawl.tui.web import LocalServer
 
-        print(f"trawl is running at http://{WEB_HOST}:{port} (only this computer can open it). Ctrl+C stops it.")
-        Server(web_command(subject_dir), host=WEB_HOST, port=port, title="trawl").serve()
+        server = LocalServer(web_command(subject_dir), port=port)
+        print("trawl is running in your browser. Open this link (it only works on this computer):")
+        print(f"  {server.launch_url}")
+        print("Ctrl+C stops it.")
+        server.serve()
         return
 
     from trawl.tui.app import TrawlApp
