@@ -1,0 +1,82 @@
+/* One accent (the theme's, used by Textual for focus). Everything else is
+   foreground, muted foreground and panel surfaces. */
+
+#bar {
+    height: 1;
+    padding: 0 1;
+    background: $panel;
+}
+
+#top {
+    height: 11;
+}
+
+#facts-pane {
+    width: 2fr;
+}
+
+#tools-pane {
+    width: 3fr;
+    border-left: vkey $panel;
+}
+
+.pane-title {
+    padding: 0 1;
+    text-style: bold;
+}
+
+DataTable {
+    height: 1fr;
+}
+
+#tools, #facts {
+    overflow-x: hidden;
+}
+
+#tabs {
+    height: 1fr;
+}
+
+#detail {
+    height: auto;
+    max-height: 9;
+    padding: 0 1;
+    border-top: hkey $panel;
+}
+
+.muted {
+    color: $text-muted;
+    padding: 0 1;
+}
+
+.empty {
+    color: $text-muted;
+    padding: 1 2;
+    height: auto;
+}
+
+ModalScreen {
+    align: center middle;
+}
+
+.dialog {
+    width: 68;
+    height: auto;
+    padding: 1 2;
+    border: round $panel-lighten-2;
+    background: $surface;
+}
+
+.dialog > Input, .dialog > Select {
+    margin-top: 1;
+}
+
+.dialog-buttons {
+    height: auto;
+    margin-top: 1;
+    align-horizontal: right;
+}
+
+.dialog-buttons Button {
+    margin-left: 1;
+}

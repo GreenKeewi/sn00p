@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from platformdirs import user_cache_dir, user_data_dir
+from platformdirs import user_cache_dir, user_data_dir, user_documents_dir
 
 from trawl.models import Target
 
@@ -28,6 +28,12 @@ def cache_dir() -> Path:
     directory = Path(override) / "cache" if override else Path(user_cache_dir("trawl"))
     directory.mkdir(parents=True, exist_ok=True)
     return directory
+
+
+def default_cases_dir() -> Path:
+    """Where subjects live unless `cases_dir` is configured: Documents/trawl (TRAWL_HOME/cases in tests)."""
+    override = os.environ.get("TRAWL_HOME")
+    return Path(override) / "cases" if override else Path(user_documents_dir()) / "trawl"
 
 
 def tools_dir() -> Path:
