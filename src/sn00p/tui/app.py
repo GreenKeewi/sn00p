@@ -21,6 +21,7 @@ from textual.screen import ModalScreen, Screen
 from textual.timer import Timer
 from textual.widgets import Button, DataTable, Footer, Input, Label, Select, Static, TabbedContent, TabPane, Tabs
 
+from sn00p.config import Config, update_setting
 from sn00p.detect import detect
 from sn00p.findings import INFRASTRUCTURE_LABELS, is_infrastructure
 from sn00p.leads import Lead, leads_for
@@ -994,6 +995,18 @@ class Sn00pApp(App):
         super().__init__()
         self.backend = backend or EngineBackend()
         self.subject_dir = subject_dir
+        theme = Config.load().theme
+        if theme is not None and theme in self.available_themes:
+            self.theme = theme
+
+    def watch_theme(self, old_theme: str, theme: str) -> None:
+        if self.is_running and old_theme != theme:
+            try:
+                update_setting("theme", theme)
+            except (OSError, ValueError):
+                self.notify(
+                    "Could not save the theme. Check that the settings file is writable.", severity="warning",
+                )
 
     update_notice: str | None = None
 

@@ -6,6 +6,7 @@ import keyring
 import pytest
 from keyring.backend import KeyringBackend
 from keyring.errors import PasswordDeleteError
+from textual.theme import BUILTIN_THEMES
 from typer.testing import CliRunner
 
 from sn00p import cli
@@ -116,6 +117,28 @@ def test_config_round_trips_and_unsets_settings(tmp_path):
     assert runner.invoke(cli.app, ["config", "unset", "concurrency"]).exit_code == 0
     assert Config.load().proxy is None
     assert Config.load().concurrency == 4
+
+
+def test_config_sets_gets_and_unsets_theme():
+    runner = CliRunner()
+    assert Config.load().theme is None
+    result = runner.invoke(cli.app, ["config", "set", "theme", "textual-light"])
+    assert result.exit_code == 0, result.output
+    assert Config.load().theme == "textual-light"
+    assert runner.invoke(cli.app, ["config", "get", "theme"]).stdout == "theme = textual-light\n"
+    assert "theme = textual-light\n" in runner.invoke(cli.app, ["config", "get"]).stdout
+    assert runner.invoke(cli.app, ["config", "unset", "theme"]).exit_code == 0
+    assert Config.load().theme is None
+    assert runner.invoke(cli.app, ["config", "get", "theme"]).stdout == "theme = default\n"
+
+
+def test_config_rejects_unknown_theme_with_available_names():
+    Config(theme="textual-light").save()
+    result = CliRunner().invoke(cli.app, ["config", "set", "theme", "missing-theme"], terminal_width=180)
+    assert result.exit_code == 2
+    assert "Unknown theme 'missing-theme'." in result.output
+    assert all(name in result.output for name in BUILTIN_THEMES)
+    assert Config.load().theme == "textual-light"
 
 
 def test_framework_uses_configured_proxy(monkeypatch):

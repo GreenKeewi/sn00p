@@ -35,6 +35,7 @@ class Config:
     cases_dir: Path | None = None
     concurrency: int = 4
     update_check: bool = True
+    theme: str | None = None
 
     def __post_init__(self) -> None:
         if self.proxy is not None:
@@ -52,11 +53,13 @@ class Config:
         except FileNotFoundError:
             return cls()
         cases_dir = settings.get("cases_dir")
+        theme = settings.get("theme")
         return cls(
             proxy=settings.get("proxy"),
             cases_dir=Path(cases_dir) if cases_dir is not None else None,
             concurrency=settings.get("concurrency", 4),
             update_check=settings.get("update_check", True),
+            theme=theme if isinstance(theme, str) else None,
         )
 
     def save(self) -> None:
@@ -67,6 +70,8 @@ class Config:
             lines.append("cases_dir = " + json.dumps(str(self.cases_dir), ensure_ascii=False))
         if not self.update_check:
             lines.append("update_check = false")
+        if self.theme is not None:
+            lines.append("theme = " + json.dumps(self.theme, ensure_ascii=False))
         atomic_write(data_dir() / "config.toml", ("\n".join(lines) + "\n").encode("utf-8"))
 
 
@@ -87,6 +92,13 @@ def update_setting(name: str, value: str | None) -> None:
             if value not in {None, "on", "off"}:
                 raise ValueError("update_check must be on or off")
             updated = replace(config, update_check=value != "off")
+        elif name == "theme":
+            from textual.theme import BUILTIN_THEMES
+
+            if value is not None and value not in BUILTIN_THEMES:
+                choices = ", ".join(sorted(BUILTIN_THEMES))
+                raise ValueError(f"Unknown theme {value!r}. Choose one of {choices}.")
+            updated = replace(config, theme=value)
         else:
             raise ValueError(f"unknown config setting {name!r}")
         updated.save()

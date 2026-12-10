@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 from rich.text import Text
 from textual.color import Color
+from textual.constants import DEFAULT_THEME
 from textual.widgets import DataTable, Input, Select, Static, TabbedContent, Tabs
 
 from sn00p import store
@@ -392,6 +393,39 @@ async def test_delete_tui_asks_again_when_trash_fails(deletion_case, monkeypatch
         assert isinstance(app.screen, SubjectListScreen)
         assert len(rows(app, "subjects")) == (0 if confirm_permanent else 1)
     assert folder.is_dir() is not confirm_permanent
+
+
+@pytest.mark.asyncio
+async def test_theme_picker_saves_and_restores_theme(jordan, monkeypatch, tmp_path):
+    backend, _ = jordan
+    monkeypatch.setenv("SN00P_HOME", str(tmp_path / "home"))
+    Config(concurrency=2).save()
+    app = Sn00pApp(backend=backend)
+    theme = "textual-light" if app.theme != "textual-light" else "textual-dark"
+    async with app.run_test(size=(120, 40)) as pilot:
+        assert Config.load().theme is None
+        app.action_change_theme()
+        await pilot.press(*theme)
+        await pilot.press("enter")
+        assert app.theme == theme
+        assert Config.load().theme == theme
+        assert Config.load().concurrency == 2
+
+    restarted = Sn00pApp(backend=backend)
+    assert restarted.theme == theme
+    async with restarted.run_test(size=(42, 27)):
+        assert restarted.current_theme.name == theme
+
+
+@pytest.mark.asyncio
+async def test_unknown_saved_theme_uses_textual_default(jordan, monkeypatch, tmp_path):
+    backend, _ = jordan
+    monkeypatch.setenv("SN00P_HOME", str(tmp_path / "home"))
+    Config(theme="missing-theme").save()
+    app = Sn00pApp(backend=backend)
+    async with app.run_test():
+        assert app.theme == DEFAULT_THEME
+        assert Config.load().theme == "missing-theme"
 
 
 # ---------------------------------------------------------------- browser mode guard
