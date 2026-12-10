@@ -1,0 +1,93 @@
+[
+    {
+        "dns_a": [
+            "172.66.147.243"
+        ],
+        "domain": "example.com",
+        "fuzzer": "*original"
+    },
+    {
+        "dns_a": [
+            "103.168.172.37"
+        ],
+        "domain": "exampler.com",
+        "fuzzer": "addition"
+    },
+    {
+        "dns_a": [
+            "13.248.169.48"
+        ],
+        "domain": "exampla.com",
+        "fuzzer": "bitsquatting"
+    },
+    {
+        "dns_a": [
+            "185.199.109.153"
+        ],
+        "domain": "xn--80ajb1au1a38g.com",
+        "fuzzer": "cyrillic"
+    },
+    {
+        "dns_a": [
+            "104.219.250.37"
+        ],
+        "domain": "exanp1e.com",
+        "fuzzer": "homoglyph"
+    },
+    {
+        "dns_a": [
+            "13.248.169.48"
+        ],
+        "domain": "examp-le.com",
+        "fuzzer": "hyphenation"
+    },
+    {
+        "dns_a": [
+            "103.224.182.241"
+        ],
+        "domain": "excample.com",
+        "fuzzer": "insertion"
+    },
+    {
+        "dns_a": [
+            "104.247.81.99"
+        ],
+        "domain": "exaple.com",
+        "fuzzer": "omission"
+    },
+    {
+        "dns_a": [
+            "172.64.80.1"
+        ],
+        "domain": "exxample.com",
+        "fuzzer": "repetition"
+    },
+    {
+        "dns_a": [
+            "103.224.182.244"
+        ],
+        "domain": "examplr.com",
+        "fuzzer": "replacement"
+    },
+    {
+        "dns_a": [
+            "103.224.182.243"
+        ],
+        "domain": "exapmle.com",
+        "fuzzer": "transposition"
+    },
+    {
+        "dns_a": [
+            "54.243.117.197"
+        ],
+        "domain": "examplecom.com",
+        "fuzzer": "various"
+    },
+    {
+        "dns_a": [
+            "13.248.169.48"
+        ],
+        "domain": "ixample.com",
+        "fuzzer": "vowel-swap"
+    }
+]
