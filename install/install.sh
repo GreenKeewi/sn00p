@@ -1,5 +1,9 @@
 #!/bin/sh
 
+# Where trawl is installed from. "trawl" on PyPI is an unrelated project, so there is
+# no PyPI fallback: set this when trawl is published (a git URL or package name).
+DEFAULT_SOURCE=''
+
 fail() {
     printf 'trawl setup failed. %s\n' "$1" >&2
     exit 1
@@ -22,8 +26,8 @@ else
     [ -x "$uv_bin" ] || fail 'The uv installer did not produce a uv executable.'
 fi
 
-installed=$("$uv_bin" tool list) || fail 'Could not list installed uv tools.'
-source=${TRAWL_SOURCE:-trawl}
+installed=$("$uv_bin" tool list 2>/dev/null) || fail 'Could not list installed uv tools.'
+source=${TRAWL_SOURCE:-$DEFAULT_SOURCE}
 if printf '%s\n' "$installed" | grep -q '^trawl v'; then
     printf '%s\n' 'Updating trawl...'
     if [ -n "${TRAWL_SOURCE:-}" ]; then
@@ -32,6 +36,7 @@ if printf '%s\n' "$installed" | grep -q '^trawl v'; then
         "$uv_bin" tool upgrade trawl || fail 'Could not upgrade trawl.'
     fi
 else
+    [ -n "$source" ] || fail 'trawl is not published yet. Set TRAWL_SOURCE to a git URL or a local copy of trawl and run this again.'
     printf '%s\n' 'Installing trawl...'
     "$uv_bin" tool install --python 3.12 --managed-python -- "$source" || fail 'Could not install trawl.'
 fi

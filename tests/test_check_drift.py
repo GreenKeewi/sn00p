@@ -96,6 +96,7 @@ def test_refresh_snapshot_validates_and_replaces_only_changed_bytes(respx_mock, 
 
     with httpx.Client() as client:
         assert check_drift.refresh_snapshot(snapshot, client) is True
+        assert (snapshot.parent / "arf.snapshot.date").read_text().strip()
         assert snapshot.read_bytes() == updated
         assert check_drift.refresh_snapshot(snapshot, client) is False
         route.respond(json={"name": "OSINT Framework", "children": []})

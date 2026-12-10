@@ -66,4 +66,6 @@ jobs:
           commit-message: 'chore: refresh OSINT Framework catalogue snapshot'
           title: 'Refresh OSINT Framework catalogue snapshot'
           body: 'Refresh the bundled catalogue from OSINT Framework by lockfale (MIT). https://github.com/lockfale/OSINT-Framework'
-          add-paths: src/trawl/catalogue/data/arf.snapshot.json
+          add-paths: |
+            src/trawl/catalogue/data/arf.snapshot.json
+            src/trawl/catalogue/data/arf.snapshot.date

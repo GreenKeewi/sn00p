@@ -1,4 +1,7 @@
 & {
+    # Where trawl is installed from. "trawl" on PyPI is an unrelated project, so there is
+    # no PyPI fallback: set this when trawl is published (a git URL or package name).
+    $defaultSource = ''
     $ErrorActionPreference = 'Stop'
     $PSNativeCommandUseErrorActionPreference = $false
 
@@ -34,18 +37,21 @@
             }
         }
 
-        $installed = Invoke-TrawlUv tool list
+        $installed = Invoke-TrawlUv tool list 2>$null
         $source = $env:TRAWL_SOURCE
+        if (-not $source) { $source = $defaultSource }
         if ($installed -cmatch '^trawl v') {
             Write-Host 'Updating trawl...'
-            if ($source) {
+            if ($env:TRAWL_SOURCE) {
                 Invoke-TrawlUv tool install --python 3.12 --managed-python --force -- $source
             } else {
                 Invoke-TrawlUv tool upgrade trawl
             }
         } else {
+            if (-not $source) {
+                throw 'trawl is not published yet. Set TRAWL_SOURCE to a git URL or a local copy of trawl and run this again.'
+            }
             Write-Host 'Installing trawl...'
-            if (-not $source) { $source = 'trawl' }
             Invoke-TrawlUv tool install --python 3.12 --managed-python -- $source
         }
 
@@ -55,6 +61,7 @@
         Write-Host 'Open a new terminal, then run: trawl'
     } catch {
         [Console]::Error.WriteLine("trawl setup failed. $($_.Exception.Message)")
-        exit 1
+        # `irm ... | iex` runs in the user's own session: `exit` would close their window.
+        if ($PSCommandPath) { exit 1 } else { return }
     }
 }

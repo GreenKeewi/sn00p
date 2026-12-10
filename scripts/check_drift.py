@@ -7,6 +7,7 @@ import subprocess
 import sys
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -132,6 +133,9 @@ def refresh_snapshot(snapshot: Path, client: httpx.Client) -> bool:
     if snapshot.read_bytes() == payload:
         return False
     atomic_write(snapshot, payload)
+    # The offline notice reads this date; keep it in step with the snapshot.
+    stamp = snapshot.with_name("arf.snapshot.date")
+    atomic_write(stamp, (datetime.now(timezone.utc).date().isoformat() + "\n").encode())
     return True
 
 
