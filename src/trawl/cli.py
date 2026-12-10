@@ -1,7 +1,15 @@
+import asyncio
 import json
+import os
+import re
+import signal
+import threading
 import webbrowser
 from dataclasses import asdict
+from importlib.resources import files
 from itertools import islice
+from pathlib import Path
+from shlex import quote
 from typing import Annotated
 from urllib.parse import urlsplit
 
@@ -10,18 +18,37 @@ from keyring.errors import KeyringError
 from rich.console import Console
 from rich.table import Table
 from rich.text import Text
+from typer.core import TyperGroup
 
-from trawl import __version__
-from trawl.catalogue.framework import load_framework
+from trawl import __version__, engine
+from trawl.catalogue.framework import _decode, load_framework
 from trawl.catalogue.launcher import LinkFilters, links_for
 from trawl.catalogue.overlay import load_overlay
 from trawl.config import Config, api_key_names, delete_api_key, get_api_key, set_api_key, update_setting
 from trawl.detect import detect
-from trawl.models import LauncherLink
-from trawl.report.render import available_credits
+from trawl.leads import leads_for
+from trawl.models import LauncherLink, Subject, Target
+from trawl.proxy import ProxySettings, parse_proxy
+from trawl.report.render import available_credits, credits_for
+from trawl.scoring import _LEVEL_ORDER, score_finding
+from trawl.store import create_subject, load_subject
 from trawl.tools.commands import app as tools_app
+from trawl.tools.installer import install
+from trawl.tools.manifest import ToolManifest
+from trawl.tools.runner import RunEvent
 
-app = typer.Typer()
+_TARGET_COMMAND = "_target"
+
+
+class _TrawlGroup(TyperGroup):
+    def parse_args(self, ctx: typer.Context, args: list[str]) -> list[str]:
+        if args and args[0] not in {"--help", "--version", "--show-completion", "--install-completion"}:
+            if args[0] not in self.commands or args[0] == _TARGET_COMMAND:
+                args = [_TARGET_COMMAND, *args]
+        return super().parse_args(ctx, args)
+
+
+app = typer.Typer(cls=_TrawlGroup, subcommand_metavar="TARGET [OPTIONS] | COMMAND [ARGS]...")
 config_app = typer.Typer(help="Manage local settings and API credentials.")
 app.add_typer(config_app, name="config")
 app.add_typer(tools_app, name="tools")
@@ -35,13 +62,188 @@ def _show_version(value: bool) -> None:
 
 @app.callback(invoke_without_command=True)
 def main(
+    ctx: typer.Context,
     version: Annotated[bool, typer.Option("--version", callback=_show_version, is_eager=True)] = False,
 ) -> None:
     """Launch OSINT resources for a target."""
+    if ctx.invoked_subcommand is None:
+        tui_command()
 
 
-def _print_links(links: list[LauncherLink], show_all: bool) -> None:
+@app.command("tui")
+def tui_command(
+    web: Annotated[bool, typer.Option("--web")] = False,
+    subject: Annotated[Path | None, typer.Option("--subject")] = None,
+) -> None:
+    """Open the subject workspace."""
+    typer.echo("TUI coming soon")
+
+
+def _names(csv: str) -> set[str]:
+    return {item.strip() for item in csv.split(",") if item.strip()}
+
+
+def _print_tool_event(console: Console, event: RunEvent) -> None:
+    if event.status is None:
+        return
+    status = event.status
+    symbol = {"ok": "✓", "skipped": "–", "unavailable": "–"}.get(status.state, "✗")
+    detail = f" · {status.message}" if status.message else ""
+    console.print(Text(f"{symbol} {status.tool} · {status.state.replace('_', ' ')}{detail}"))
+
+
+def _print_findings(console: Console, subject: Subject, subject_dir: Path) -> None:
+    findings = [
+        (finding, score_finding(finding, subject), subject.verdicts.get(finding.id, "unreviewed"))
+        for finding in subject.findings if subject.verdicts.get(finding.id) != "rejected"
+    ]
+    if not findings:
+        console.print("No findings.")
+        return
+    findings.sort(key=lambda row: (row[2] != "confirmed", _LEVEL_ORDER[row[1].level]))
+    table = Table(title="Findings", title_justify="left", box=None, pad_edge=False)
+    table.add_column("finding", overflow="fold")
+    table.add_column("match", no_wrap=True)
+    table.add_column("reasons")
+    table.add_column("verdict")
+    dots = {"strong": "●●●", "possible": "●●○", "unverified": "●○○"}
+    for finding, match, verdict in findings:
+        table.add_row(Text(finding.value), f"{dots[match.level]} {match.level}",
+                      Text(", ".join(match.reasons)), verdict)
+    console.print(table)
+
+    leads = leads_for(subject)
+    if leads:
+        console.print("Leads")
+    directory = str(subject_dir)
+    escape = "`" if os.name == "nt" else "\\"
+    special = '`$"' if os.name == "nt" else '\\`$"'
+    directory = "".join(escape + char if char in special else char for char in directory)
+    for lead in leads:
+        value = lead.value
+        separator = "-- " if value.startswith("-") else ""
+        if not re.fullmatch(r"[A-Za-z0-9_+.-][A-Za-z0-9_@+.-]*", value):
+            if os.name == "nt":
+                value = "'" + value.replace("'", "''") + "'"
+            else:
+                value = quote(value)
+        console.print(Text(f'  trawl --subject "{directory}" {separator}{value}'), soft_wrap=True)
+
+
+def _print_subject_links(console: Console, target: Target, filters: LinkFilters, open_count: int) -> None:
+    snapshot = files("trawl.catalogue").joinpath("data", "arf.snapshot.json")
+    catalogue = _decode(snapshot.read_bytes())
+    overlay = load_overlay()
+    links = links_for(target, catalogue, overlay, filters)
+    report_links = links_for(target, catalogue, overlay, LinkFilters()) if filters != LinkFilters() else links
+    filled = [link for link in links if link.filled]
+    _print_links((filled or links)[:10], show_all=True, console=console)
+    console.print(f"see report for all {len(report_links)} links")
+    for link in islice((link for link in filled if link.opsec != "active"), open_count):
+        webbrowser.open(link.url, new=2)
+
+
+async def _run_one_shot(
+    subject_dir: Path, fact_id: str, opts: engine.EngineOptions, console: Console, *,
+    yes: bool, formats: set[str] | None,
+) -> None:
+    def install_missing(manifests: list[ToolManifest]) -> bool:
+        names = ", ".join(tool.name for tool in manifests)
+        if not yes and not (
+            typer.get_text_stream("stdin").isatty()
+            and typer.confirm(f"{len(manifests)} tools needed ({names}). Install now?", default=True)
+        ):
+            return False
+        for tool in manifests:
+            result = install(tool, proxy=opts.proxy, progress=typer.echo)
+            typer.echo(f"{tool.name}: {result.message}", err=not result.ok)
+        return True
+
+    # asyncio.run cancels its task on Ctrl+C starting in Python 3.11.
+    # Install our own handler so the runner gets the same cleanup on 3.10.
+    loop = asyncio.get_running_loop()
+    task = asyncio.current_task()
+    previous = None
+    if threading.current_thread() is threading.main_thread() and task is not None:
+        previous = signal.signal(signal.SIGINT, lambda *_: loop.call_soon_threadsafe(task.cancel))
+    try:
+        with console.status("Running tools…") as progress:
+            def show(event: RunEvent) -> None:
+                if event.phase == "start":
+                    progress.update(Text(f"Running {event.tool}…"))
+                _print_tool_event(console, event)
+
+            await engine._run_fact(subject_dir, fact_id, opts, show, formats=formats, install_missing=install_missing)
+    finally:
+        if previous is not None:
+            signal.signal(signal.SIGINT, previous)
+
+
+@app.command(_TARGET_COMMAND, hidden=True)
+def one_shot(
+    target: str,
+    forced: Annotated[str | None, typer.Option("--type")] = None,
+    region: Annotated[str | None, typer.Option("--region")] = None,
+    only: Annotated[str | None, typer.Option("--only")] = None,
+    skip: Annotated[str, typer.Option("--skip")] = "",
+    active: Annotated[bool, typer.Option("--active")] = False,
+    proxy_url: Annotated[str | None, typer.Option("--proxy")] = None,
+    open_count: Annotated[int, typer.Option("--open", min=0)] = 0,
+    free: Annotated[bool, typer.Option("--free")] = False,
+    no_signup: Annotated[bool, typer.Option("--no-signup")] = False,
+    show_all: Annotated[bool, typer.Option("--all")] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+    format_csv: Annotated[str | None, typer.Option("--format")] = None,
+    yes: Annotated[bool, typer.Option("--yes")] = False,
+    subject: Annotated[Path | None, typer.Option("--subject")] = None,
+) -> None:
+    """Run tools for one fact and save a subject."""
     console = Console()
+    interrupted = False
+    try:
+        if active:
+            raise ValueError(engine._ACTIVE_ERROR)
+        detected = detect(target, forced, region)
+        if not detected.value:
+            raise ValueError("target must not be empty")
+        formats = None if format_csv is None else _names(format_csv)
+        if formats is not None and (not formats or formats - engine._REPORT_FORMATS):
+            raise ValueError("--format must contain html, json, or md")
+        config = Config.load()
+        proxy = parse_proxy(proxy_url) if proxy_url is not None else ProxySettings(config.proxy)
+        opts = engine.EngineOptions(None, None if only is None else _names(only), _names(skip), proxy, config.concurrency)
+        if subject is None:
+            _, subject_dir = create_subject(detected.value, out or config.cases_dir or Path("trawl-cases"))
+        else:
+            subject_dir = subject
+            if load_subject(subject_dir).active:
+                raise ValueError(engine._ACTIVE_ERROR)
+        subject_dir = subject_dir.absolute()
+        fact = engine._add_fact(subject_dir, detected.kind, detected.value, region, formats=formats)
+        if detected.hint:
+            typer.echo(f"Guessed {detected.kind}. {detected.hint}.", err=True)
+        try:
+            asyncio.run(_run_one_shot(subject_dir, fact.id, opts, console, yes=yes, formats=formats))
+        except (KeyboardInterrupt, asyncio.CancelledError):
+            interrupted = True
+        saved = load_subject(subject_dir)
+    except (OSError, ValueError, KeyringError) as error:
+        raise typer.BadParameter(str(error)) from error
+
+    _print_findings(console, saved, subject_dir)
+    filters = LinkFilters(free_only=free, no_signup=no_signup, include_dead=show_all)
+    _print_subject_links(console, Target(fact.kind, fact.value, fact.value), filters, 0 if interrupted else open_count)
+    console.print(Text(f"Subject folder: {subject_dir}"), soft_wrap=True)
+    credits = credits_for(saved)
+    tool_count = sum(credit.kind == "tool" for credit in credits)
+    site_count = sum(credit.kind == "site" for credit in credits)
+    console.print(f"Credits: {tool_count} tools, {site_count} sites — see report or trawl credits")
+    if interrupted:
+        raise typer.Exit(130)
+
+
+def _print_links(links: list[LauncherLink], show_all: bool, console: Console | None = None) -> None:
+    console = console or Console()
     if not links:
         console.print("No links match this target and filters.")
         return
@@ -54,18 +256,29 @@ def _print_links(links: list[LauncherLink], show_all: bool) -> None:
     if hints:
         console.print(Text("Links marked * open the site's homepage; search there for: " + ", ".join(hints), style="dim"))
 
+    narrow = console.width < 60
     for category, rows in categories.items():
         table = Table(title=Text(category, style="bold"), title_justify="left", box=None, pad_edge=False)
-        table.add_column("name", no_wrap=True, max_width=28)
-        table.add_column("tags", no_wrap=True, style="dim")
-        table.add_column("link", overflow="fold")
+        if narrow:
+            table.show_header = False
+            table.add_column(overflow="fold")
+        else:
+            table.add_column("name", no_wrap=True, max_width=28)
+            table.add_column("tags", no_wrap=True, style="dim")
+            table.add_column("link", overflow="fold")
         for link in rows if show_all else rows[:15]:
             signup = {True: "signup", False: None, None: None}[link.registration]
             tags = " ".join(tag for tag in (link.pricing, signup, link.opsec if link.opsec == "active" else None) if tag)
             destination = Text(link.url, style=f"link {link.url}")
             if link.paste_hint:
                 destination.append(" *", style="dim")
-            table.add_row(Text(link.name), Text(tags), destination)
+            if narrow:
+                label = Text(link.name)
+                if tags:
+                    label.append(f" · {tags}", style="dim")
+                table.add_row(Text.assemble(label, "\n", destination))
+            else:
+                table.add_row(Text(link.name), Text(tags), destination)
         console.print(table)
         if not show_all and len(rows) > 15:
             console.print(f"+{len(rows) - 15} more (use --all)")
