@@ -23,6 +23,19 @@ def test_loads_good_manifest(tmp_path):
     assert manifest.parser == "sample_parser"
     assert manifest.timeout_s == 300
     assert manifest.proxy_flag == ["--proxy", "{proxy}"]
+    assert manifest.success_exit_codes == [0]
+    assert manifest.maintained is True
+
+
+def test_loads_success_exit_codes_and_maintenance(tmp_path):
+    raw = (FIXTURES / "good.yaml").read_text(encoding="utf-8")
+    (tmp_path / "tool.yaml").write_text(
+        raw + "\nsuccess_exit_codes: [0, 1]\nmaintained: false\n", encoding="utf-8"
+    )
+    manifest = load_manifests(tmp_path)["Sample Utility"]
+
+    assert manifest.success_exit_codes == [0, 1]
+    assert manifest.maintained is False
 
 
 @pytest.mark.parametrize(("name", "reason"), [
@@ -62,7 +75,9 @@ def test_loads_binary_install(tmp_path):
       url: https://example.com/sample.zip
       sha256: null
       archive: zip
-      exe_path: sample.exe""",
+      exe_path: sample.exe
+      rename:
+        sample(-k).exe: sample.exe""",
     )
     (tmp_path / "binary.yaml").write_text(raw, encoding="utf-8")
 
@@ -71,6 +86,20 @@ def test_loads_binary_install(tmp_path):
     assert isinstance(install, BinaryInstall)
     assert install.assets["windows-x86_64"].exe_path == "sample.exe"
     assert install.assets["windows-x86_64"].sha256 is None
+    assert install.assets["windows-x86_64"].rename == {"sample(-k).exe": "sample.exe"}
+
+
+@pytest.mark.parametrize(("extra", "reason"), [
+    ("success_exit_codes: [true]", "success_exit_codes"),
+    ("success_exit_codes: []", "success_exit_codes"),
+    ('maintained: "false"', "maintained"),
+])
+def test_rejects_invalid_ruling_fields(extra, reason, tmp_path):
+    raw = (FIXTURES / "good.yaml").read_text(encoding="utf-8")
+    (tmp_path / "tool.yaml").write_text(raw + "\n" + extra, encoding="utf-8")
+
+    with pytest.raises(ManifestError, match=reason):
+        load_manifests(tmp_path)
 
 
 def test_default_manifest_directory_is_optional():
